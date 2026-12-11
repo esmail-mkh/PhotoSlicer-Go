@@ -60,10 +60,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev pkg-config build-essential || sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config build-essential
 
-      - name: Make AI Binaries Executable (Linux & macOS)
-        if: matrix.target_os != 'windows'
-        run: chmod +x up-model/realesrgan-ncnn-vulkan* || true
-
       - name: Run Go Vet
         run: go vet ./...
 
@@ -154,9 +150,6 @@ jobs:
           $zipName = "PhotoSlicer-$tag-Windows.zip"
           New-Item -ItemType Directory -Path "dist_pkg" -Force
           Copy-Item "build/bin/*.exe" "dist_pkg\"
-          Copy-Item "up-model" "dist_pkg\up-model" -Recurse -Force
-          Remove-Item -Path "dist_pkg\up-model\realesrgan-ncnn-vulkan-ubuntu" -ErrorAction SilentlyContinue
-          Remove-Item -Path "dist_pkg\up-model\realesrgan-ncnn-vulkan-macos" -ErrorAction SilentlyContinue
           Compress-Archive -Path "dist_pkg\*" -DestinationPath $zipName -Force
 
       - name: Package Linux Artifact
@@ -173,12 +166,7 @@ jobs:
           ZIP_NAME="PhotoSlicer-$TAG-Linux.zip"
           mkdir -p dist_pkg
           cp -r build/bin/* dist_pkg/
-          cp -r up-model dist_pkg/
-          rm -f dist_pkg/up-model/realesrgan-ncnn-vulkan.exe
-          rm -f dist_pkg/up-model/vcomp140*.dll
-          rm -f dist_pkg/up-model/realesrgan-ncnn-vulkan-macos
           chmod +x dist_pkg/PhotoSlicer* || true
-          chmod +x dist_pkg/up-model/realesrgan-ncnn-vulkan-ubuntu || true
           cd dist_pkg && zip -r "../$ZIP_NAME" . && cd ..
 
       - name: Package macOS Artifact
@@ -200,19 +188,7 @@ jobs:
           fi
           APP_NAME=$(basename "$APP_PATH")
           cp -r "$APP_PATH" dist_pkg/
-          cp -r up-model dist_pkg/
-          rm -f dist_pkg/up-model/realesrgan-ncnn-vulkan.exe
-          rm -f dist_pkg/up-model/vcomp140*.dll
-          rm -f dist_pkg/up-model/realesrgan-ncnn-vulkan-ubuntu
           chmod -R +x "dist_pkg/$APP_NAME" || true
-          chmod +x dist_pkg/up-model/realesrgan-ncnn-vulkan-macos || true
-
-          # Embed up-model inside PhotoSlicer app Resources for standalone execution in /Applications
-          mkdir -p "dist_pkg/$APP_NAME/Contents/Resources"
-          cp -r dist_pkg/up-model "dist_pkg/$APP_NAME/Contents/Resources/"
-
-          # Re-sign the entire app bundle after injecting up-model to ensure code signature integrity
-          codesign --force --deep -s - "dist_pkg/$APP_NAME"
 
           ditto -c -k --keepParent dist_pkg "$ZIP_NAME"
 
@@ -355,7 +331,7 @@ jobs:
             * **⚡ شتاب‌بخشی چشمگیر به چسباندن تصاویر:** بازنویسی و موازی‌سازی کپی بافرها جهت مونتاژ بلادرنگ و فوق‌سریع بوم تصاویر بلند وب‌تون و مانهوا با حداقل مصرف رم.
             * **🔄 بررسی خودکار آپدیت:** بررسی نسخه جدید در پس‌زمینه از گیت‌هاب با بج درخشان در هدر، پالت ۳-نقطه‌ای جمع‌وجور تم‌ها و وضعیت نسخه در About Us.
             * **🖼️ پشتیبانی از فرمت تصویر JFIF:** اضافه شدن کامل پسوند `.jfif` به موتور ورودی، اسکن پوشه، آرشیوها و مسیر سریع تولید PDF.
-            * **🎮 تشخیص خودکار کارت گرافیک و VRAM:** اسکن مستقیم DXGI سخت‌افزار و انتخاب هوشمند خودکار بین Real-ESRGAN و Fast Clean با دکمه Auto Detect.
+            * **🖥️ حالت خط فرمان بدون رابط (Headless CLI):** اجرای کامل موتور چسباندن، برش، واترمارک و بسته‌بندی روی سرور یا داخل کانتینر، بدون نیاز به WebView یا نمایشگر (`go run ./cmd/photoslicer`).
             * **🛡️ بازیابی خودکار و محافظت از پریست‌ها:** خودترمیمی و بازگردانی خودکار تنظیمات از فایل پشتیبان و جلوگیری از رونویسی با پریست‌های خالی.
             * **✂️ الگوریتم برش متعادل و حذف برش‌های ریز:** تلورانس تا ۱۵٪ برای حاشیه‌های امن پنل‌ها، تقسیم مساوی فاصله‌های بزرگ و افزایش حداقل ارتفاع برش به ۵۰۰ پیکسل.
             * **💾 امنیت دیسک و هماهنگی با اکسپلورر:** نام‌گذاری زمان‌دار خروجی‌ها با تاریخ و ساعت، تخلیه بافر به دیسک (`Sync`)، رفرش خودکار فایل اکسپلورر با `SHChangeNotify` و حل مشکل مسیرهای فاصله‌دار.
@@ -383,8 +359,8 @@ jobs:
             * **📄 Native PDF Input Support (Single & Batch):** Directly process and extract images from PDF documents in both Single and Batch modes with dedicated picker dialogs.
             * **⚡ Blazing Fast Image Stitching:** Optimized parallel buffer assembly for instant stitching of ultra-tall manhwa canvas strips with minimal RAM footprint.
             * **🔄 Automatic In-App Release Checker:** Background GitHub release checks with a pulsating header badge, compact 3-dot theme dropdown, and About Us status pill.
-            * **🖼️ JFIF Format Support:** Integrated `.jfif` support across directory scanning, batch processing, AI enhancement staging, and PDF generation.
-            * **🎮 GPU & VRAM Auto-Detection:** DXGI hardware inspection to automatically select between Real-ESRGAN and Fast Clean CPU, with an on-demand Auto Detect button.
+            * **🖼️ JFIF Format Support:** Integrated `.jfif` support across directory scanning, batch processing, archive staging, and PDF generation.
+            * **🖥️ Headless CLI:** Run the full stitch, slice, watermark and packaging engine on a server or inside a container with no WebView or display (`go run ./cmd/photoslicer`).
             * **🛡️ Self-Healing Settings & Preset Protection:** Automatic recovery from backup configs with strict guardrails preventing accidental overwrites.
             * **✂️ Balanced Slicing & Micro-Slice Elimination:** 15% gutter tolerance for safe margins, even gap division, 500px minimum slice threshold, and trailing slice coalescing.
             * **💾 Output Safety & Shell Integration:** Datetime-stamped folders, disk sync before closing archives, Windows `SHChangeNotify` shell refresh, and spaces-in-path fix.

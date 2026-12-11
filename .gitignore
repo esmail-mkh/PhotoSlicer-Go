@@ -9,10 +9,6 @@ bin/
 *-res.syso
 *.syso
 
-# Keep bundled AI upscaler binaries in up-model
-!up-model/*.exe
-!up-model/*.dll
-
 # Temporary test binaries and cover profiles
 *.test
 *.prof
@@ -22,8 +18,6 @@ bin/
 Results/
 _photoslicer_*
 photoslicer_extract_*
-photoslicer_fast_*
-photoslicer_enhanced_*
 
 # Frontend build cache (if applicable)
 frontend/dist/

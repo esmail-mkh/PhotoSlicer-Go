@@ -15,7 +15,6 @@ import (
 
 	"photoslicer/engine/archive"
 	"photoslicer/engine/constants"
-	"photoslicer/engine/enhancer"
 	"photoslicer/engine/pipeline"
 	"photoslicer/engine/queue"
 	"photoslicer/engine/sorting"
@@ -38,15 +37,6 @@ var translations = map[string]map[string]string{
 		"preparing":              "Preparing: %s...",
 		"processing_single":      "Processing single folder...",
 		"processing_multi":       "Processing %s - %d/%d...",
-		"enhancer_missing":       "Enhancer not found! Ensure 'realesrgan-ncnn-vulkan.exe' is in the 'up-model' folder.",
-		"enhancing_load":         "Loading %d images to AI...",
-		"enhancing_run":          "Enhancing %d images...",
-		"enhancing_fast_run":     "Enhancing %d images (CPU, 2x)...",
-		"enhancing_done":         "Enhancement complete.",
-		"enhancing_fail":         "Enhancement failed or skipped.",
-		"error_pre_process":      "Error during image pre-processing: %s",
-		"error_batch":            "Error during batch enhancement: %s",
-		"skip_folder":            "Skipping %s (enhancement failed).",
 		"no_images_process":      "No images found to process.",
 		"no_subfolders":          "No subfolders with images found!",
 		"archive_read_fail":      "Could not read %s: %s",
@@ -58,8 +48,6 @@ var translations = map[string]map[string]string{
 		"error_invalid_input":    "Please enter valid numbers for width, height, and quality.",
 		"error_watermark_path":   "Please select a valid PNG watermark image.",
 		"error_unexpected":       "An unexpected error occurred: %s",
-		"status_enhancing":       "AI Enhancing...",
-		"status_denoising":       "Denoising...",
 		"status_slicing":         "Slicing...",
 		"status_stitching":       "Stitching...",
 		"status_processing":      "Processing...",
@@ -77,15 +65,6 @@ var translations = map[string]map[string]string{
 		"preparing":              "آماده‌سازی: %s...",
 		"processing_single":      "پردازش پوشه تکی...",
 		"processing_multi":       "پردازش %s - %d/%d...",
-		"enhancer_missing":       "فایل هوش مصنوعی یافت نشد! مطمئن شوید 'realesrgan-ncnn-vulkan.exe' در پوشه 'up-model' است.",
-		"enhancing_load":         "بارگذاری %d تصویر در هوش مصنوعی...",
-		"enhancing_run":          "افزایش کیفیت %d تصویر...",
-		"enhancing_fast_run":     "افزایش کیفیت %d تصویر (پردازنده، ۲ برابر)...",
-		"enhancing_done":         "افزایش کیفیت تکمیل شد.",
-		"enhancing_fail":         "افزایش کیفیت شکست خورد.",
-		"error_pre_process":      "خطا در پیش‌پردازش تصاویر: %s",
-		"error_batch":            "خطا در افزایش کیفیت گروهی: %s",
-		"skip_folder":            "رد کردن %s (خطا در AI).",
 		"no_images_process":      "تصویری برای پردازش یافت نشد.",
 		"no_subfolders":          "هیچ زیرپوشه‌ای یافت نشد!",
 		"archive_read_fail":      "خواندن %s ممکن نشد: %s",
@@ -97,8 +76,6 @@ var translations = map[string]map[string]string{
 		"error_invalid_input":    "لطفاً برای عرض، ارتفاع و کیفیت عددهای معتبر وارد کنید.",
 		"error_watermark_path":   "لطفاً یک تصویر واترمارک PNG معتبر انتخاب کنید.",
 		"error_unexpected":       "خطای غیرمنتظره‌ای رخ داد: %s",
-		"status_enhancing":       "افزایش کیفیت...",
-		"status_denoising":       "نویزگیری...",
 		"status_slicing":         "برش...",
 		"status_stitching":       "چسباندن...",
 		"status_processing":      "در حال پردازش...",
@@ -274,7 +251,6 @@ func (a *App) GetAppVersion() string {
 }
 
 func (a *App) defaultSettings() map[string]interface{} {
-	initialEngine, gpuInfo := enhancer.GetOptimalEnhanceEngine()
 	return map[string]interface{}{
 		"custom_width_checked":  true,
 		"width":                 800,
@@ -284,11 +260,6 @@ func (a *App) defaultSettings() map[string]interface{} {
 		"zip_checked":           false,
 		"pdf_checked":           false,
 		"cbz_checked":           false,
-		"enhance_checked":       false,
-		"enhance_engine":        initialEngine,
-		"gpu_detected":          gpuInfo.Name != "",
-		"detected_gpu":          gpuInfo.Name,
-		"detected_vram_mb":      gpuInfo.DedicatedVRAMMB,
 		"no_stitch_checked":     false,
 		"selected_tab":          "process",
 		"theme":                 "blue",
@@ -587,17 +558,6 @@ func (a *App) AppReady() {
 	a.applySettingsToDOM(settings)
 	a.pushQueue()
 
-	// Inject detected GPU hardware info into DOM
-	gpu := enhancer.DetectPrimaryGPU()
-	gpuJSON, _ := json.Marshal(map[string]interface{}{
-		"name":              gpu.Name,
-		"vendor":            gpu.Vendor,
-		"dedicated_vram_mb": gpu.DedicatedVRAMMB,
-		"is_capable":        gpu.IsCapable,
-		"has_exe":           enhancer.FindRealEsrganExecutable("") != "",
-	})
-	a.execJS(fmt.Sprintf(`if (typeof renderGPUInfo === 'function') renderGPUInfo(%s);`, string(gpuJSON)))
-
 	// Silently check for updates in background (non-blocking, only if online)
 	go func() {
 		time.Sleep(2 * time.Second)
@@ -660,7 +620,6 @@ func (a *App) applySettingsToDOM(settings map[string]interface{}) {
 			setChecked('is-zip', s.zip_checked);
 			setChecked('is-pdf', s.pdf_checked);
 			setChecked('is-cbz', s.cbz_checked);
-			setChecked('enhance-quality', s.enhance_checked);
 			setChecked('no-stitch', s.no_stitch_checked);
 			setVal('save-location-input', s.save_location || '');
 			setChecked('save-next-to-source', s.save_next_to_source);
@@ -677,16 +636,13 @@ func (a *App) applySettingsToDOM(settings map[string]interface{}) {
 			setVal('watermark-count', s.watermark_count || 1);
 			setVal('watermark-edge', s.watermark_edge || 'right');
 			setVal('watermark-margin', s.watermark_margin || 0);
-			setVal('enhance-engine-select', s.enhance_engine || 'fast');
 
 			if (typeof setTheme === 'function') setTheme(s.theme || 'blue');
 			if (s.custom_theme_color && typeof applyCustomTheme === 'function') applyCustomTheme(s.custom_theme_color);
 			if (typeof setLanguage === 'function') setLanguage(s.language || 'fa');
 
 			// Re-affirm select values after setLanguage to prevent any browser option translation reset
-			setVal('enhance-engine-select', s.enhance_engine || 'fast');
 			setVal('watermark-edge', s.watermark_edge || 'right');
-			if (typeof updateEngineIcon === 'function') updateEngineIcon();
 
 			if (typeof refreshSaveLocationState === 'function') refreshSaveLocationState();
 			if (typeof toggleWatermarkOptions === 'function') toggleWatermarkOptions();
@@ -789,44 +745,6 @@ func (a *App) SaveSettings(settings map[string]interface{}) {
 	a.saveSettingsToDisk(settings)
 	if lang, ok := settings["language"].(string); ok && lang != "" {
 		wailsRuntime.WindowSetTitle(a.ctx, getMsg("app_window_title", lang))
-	}
-}
-
-// GetGPUInfo returns detected graphics hardware details.
-func (a *App) GetGPUInfo() map[string]interface{} {
-	info := enhancer.DetectPrimaryGPU()
-	hasExe := enhancer.FindRealEsrganExecutable("") != ""
-	return map[string]interface{}{
-		"name":              info.Name,
-		"vendor":            info.Vendor,
-		"dedicated_vram_mb": info.DedicatedVRAMMB,
-		"is_software":       info.IsSoftware,
-		"is_capable":        info.IsCapable,
-		"has_exe":           hasExe,
-	}
-}
-
-// AutoDetectEnhanceEngine scans the GPU hardware, sets the optimal enhance engine,
-// updates settings on disk, and returns the result with hardware details.
-func (a *App) AutoDetectEnhanceEngine() map[string]interface{} {
-	engine, info := enhancer.GetOptimalEnhanceEngine()
-	hasExe := enhancer.FindRealEsrganExecutable("") != ""
-
-	a.saveSettingsToDisk(map[string]interface{}{
-		"enhance_engine":   engine,
-		"gpu_detected":     true,
-		"detected_gpu":     info.Name,
-		"detected_vram_mb": info.DedicatedVRAMMB,
-	})
-
-	return map[string]interface{}{
-		"engine":            engine,
-		"name":              info.Name,
-		"vendor":            info.Vendor,
-		"dedicated_vram_mb": info.DedicatedVRAMMB,
-		"is_software":       info.IsSoftware,
-		"is_capable":        info.IsCapable,
-		"has_exe":           hasExe,
 	}
 }
 
@@ -1221,11 +1139,6 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 	isZip, _ := params["zip_checked"].(bool)
 	isPdf, _ := params["pdf_checked"].(bool)
 	isCbz, _ := params["cbz_checked"].(bool)
-	isEnhance, _ := params["enhance_checked"].(bool)
-	enhanceEngine, _ := params["enhance_engine"].(string)
-	if enhanceEngine == "" {
-		enhanceEngine = "fast"
-	}
 	isNoStitch, _ := params["no_stitch_checked"].(bool)
 	wmCount := int(getFloatOrInt(params["watermark_count"], 1))
 	wmEdge, _ := params["watermark_edge"].(string)
@@ -1320,65 +1233,6 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 		a.updateStep("process")
 
 		processFolder := dirAddress
-		if isEnhance {
-			a.updateStep("process")
-			if enhanceEngine == "fast" {
-				a.changeStatusOnly(getMsg("enhancing_fast_run", lang, len(directImages)))
-				enhancedDir, err := enhancer.RunFastEnhancement(dirAddress, threadCount, checkState, func(pct, curr, total int) {
-					a.changeProgress(float64(pct))
-					st := a.getStartTime()
-					elapsed := time.Since(st).Seconds()
-					eta := calculateEta(st, float64(pct))
-					a.changeProgressDetail(curr, total, getMsg("status_denoising", lang), formatDuration(elapsed), eta)
-				})
-				if err != nil {
-					if checkState() != nil {
-						a.changeStatusText(getMsg("stopped", lang))
-						a.updateStep("ready")
-						return stopped
-					}
-					enhanceMsg := fmt.Sprintf("%s: %s", getMsg("enhancing_fail", lang), err.Error())
-					a.showError(enhanceMsg, true)
-					a.changeStatusText(getMsg("enhancing_fail", lang))
-					a.updateStep("ready")
-					return failed(enhanceMsg)
-				}
-				if enhancedDir != "" {
-					processFolder = enhancedDir
-				}
-			} else {
-				exePath := enhancer.FindRealEsrganExecutable("")
-				if exePath == "" {
-					a.showError(getMsg("enhancer_missing", lang), true)
-					a.changeStatusText(getMsg("enhancing_fail", lang))
-					a.updateStep("ready")
-					return failed(getMsg("enhancer_missing", lang))
-				}
-				a.changeStatusOnly(getMsg("enhancing_run", lang, len(directImages)))
-				enhancedDir, err := enhancer.RunRealEsrganAI(exePath, dirAddress, "", checkState, func(pct, curr, total int) {
-					a.changeProgress(float64(pct))
-					st := a.getStartTime()
-					elapsed := time.Since(st).Seconds()
-					eta := calculateEta(st, float64(pct))
-					a.changeProgressDetail(curr, total, getMsg("status_enhancing", lang), formatDuration(elapsed), eta)
-				})
-				if err != nil {
-					if checkState() != nil {
-						a.changeStatusText(getMsg("stopped", lang))
-						a.updateStep("ready")
-						return stopped
-					}
-					enhanceMsg := fmt.Sprintf("%s: %s", getMsg("enhancing_fail", lang), err.Error())
-					a.showError(enhanceMsg, true)
-					a.changeStatusText(getMsg("enhancing_fail", lang))
-					a.updateStep("ready")
-					return failed(enhanceMsg)
-				}
-				if enhancedDir != "" {
-					processFolder = enhancedDir
-				}
-			}
-		}
 
 		a.updateStep("process")
 
@@ -1505,16 +1359,6 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 		}
 
 		totalFolders := len(validFolders)
-		var aiExePath string
-		if isEnhance && enhanceEngine != "fast" {
-			aiExePath = enhancer.FindRealEsrganExecutable("")
-			if aiExePath == "" {
-				a.showError(getMsg("enhancer_missing", lang), true)
-				a.changeStatusText(getMsg("enhancing_fail", lang))
-				a.updateStep("ready")
-				return failed(getMsg("enhancer_missing", lang))
-			}
-		}
 
 		totalItems := totalFolders + len(scanFailures)
 		successCount := 0
@@ -1534,44 +1378,6 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 			a.updateStep("process")
 
 			processFolder := fld
-			if isEnhance {
-				a.updateStep("process")
-				if enhanceEngine == "fast" {
-					enhancedDir, err := enhancer.RunFastEnhancement(fld, threadCount, checkState, func(pct, curr, total int) {
-						overallPct := (float64(idx)/float64(totalFolders))*100.0 + (float64(pct) / float64(totalFolders))
-						a.changeProgress(overallPct)
-						st := a.getStartTime()
-						elapsed := time.Since(st).Seconds()
-						eta := calculateEta(st, overallPct)
-						a.changeProgressDetail(idx+1, totalFolders, fldName, formatDuration(elapsed), eta)
-					})
-					if err != nil {
-						if checkState() != nil {
-							break
-						}
-						a.showError(fmt.Sprintf("%s (%s): %s", getMsg("enhancing_fail", lang), fldName, err.Error()), true)
-					} else if enhancedDir != "" {
-						processFolder = enhancedDir
-					}
-				} else {
-					enhancedDir, err := enhancer.RunRealEsrganAI(aiExePath, fld, "", checkState, func(pct, curr, total int) {
-						overallPct := (float64(idx)/float64(totalFolders))*100.0 + (float64(pct) / float64(totalFolders))
-						a.changeProgress(overallPct)
-						st := a.getStartTime()
-						elapsed := time.Since(st).Seconds()
-						eta := calculateEta(st, overallPct)
-						a.changeProgressDetail(idx+1, totalFolders, fldName, formatDuration(elapsed), eta)
-					})
-					if err != nil {
-						if checkState() != nil {
-							break
-						}
-						a.showError(fmt.Sprintf("%s (%s): %s", getMsg("enhancing_fail", lang), fldName, err.Error()), true)
-					} else if enhancedDir != "" {
-						processFolder = enhancedDir
-					}
-				}
-			}
 
 			a.updateStep("process")
 

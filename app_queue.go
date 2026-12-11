@@ -157,7 +157,7 @@ func (a *App) StartQueue() {
 }
 
 // runQueue works through the waiting jobs in order. Jobs run one at a time
-// because the AI enhancer and the encoders already saturate the GPU and RAM.
+// because each job already saturates the CPU with its own encode workers.
 // Stopping ends the current job and leaves the rest waiting.
 func (a *App) runQueue() {
 	q := a.getJobs()

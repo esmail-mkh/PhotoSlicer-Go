@@ -17,14 +17,6 @@ const translations = {
         formatWebpDesc: "Modern & compact",
         formatAvifDesc: "Next-gen compression",
         formatPsdDesc: "Photoshop layers",
-        aiEnhance: "AI Enhance",
-        enhanceEngine: "Quality Engine",
-        engineFast: "Fast Clean (CPU)",
-        engineRealESRGAN: "Real-ESRGAN (GPU)",
-        detectedGpuLabel: "GPU:",
-        autoDetectGPU: "Auto Detect",
-        autoDetectGPUTooltip: "Automatically detect GPU and select the optimal quality engine",
-        hardwareScan: "Scanning...",
         noStitch: "No Stitch",
         inactiveNoStitch: "No Stitch",
         zip: "ZIP Archive",
@@ -35,7 +27,6 @@ const translations = {
         tipHeight: "Maximum vertical height per slice (16000px safe limit for WebP and browser canvas)",
         tipQuality: "Output compression quality from 1 to 100. 90-95 looks identical to 100 at 30-40% smaller file size",
         tipFormat: "Output image format (JPG, PNG, compressed WebP, or layered PSD)",
-        tipAiEnhance: "Quality enhancement via CPU restore & 2x upscale or Real-ESRGAN GPU upscaler",
         tipNoStitch: "Process, resize, and watermark files individually without stitching into a tall strip",
         tipArchive: "Automatically bundle results into a ZIP archive, multi-page PDF, or CBZ comic book",
         tipZip: "Compress output images into a single ZIP archive",
@@ -123,7 +114,6 @@ const translations = {
         queueItemsChapters: "{0} chapters",
         queueItemsPages: "{0} pages",
         queueFolders: "{0} of {1} folders",
-        queueChipEnhance: "Enhance",
         queueChipWatermark: "Watermark",
         queueChipNoStitch: "No stitch",
         openFolder: "Open Folder",
@@ -141,8 +131,6 @@ const translations = {
         dropHint: "Drop folder or PDF / ZIP / CBZ here",
         featFast: "Fast Stitching",
         featFastDesc: "High-speed image stitching with optimized algorithms.",
-        featAI: "AI Enhance",
-        featAIDesc: "Smart quality enhancement for sharper results.",
         featFormat: "Multi-Format",
         featFormatDesc: "JPG, JFIF, PNG, WEBP, AVIF, PSD, ZIP, PDF & CBZ support.",
         featBatch: "Batch Process",
@@ -152,8 +140,6 @@ const translations = {
         statusLabel: "Status",
         elapsedLabel: "Elapsed",
         etaLabel: "ETA",
-        statusEnhancing: "AI Enhancing...",
-        statusDenoising: "Enhancing (CPU)...",
         statusProcessing: "Processing...",
         statusStitching: "Stitching images...",
         statusSlicing: "Slicing images...",
@@ -279,14 +265,6 @@ const translations = {
         formatWebpDesc: "مدرن و کم‌حجم",
         formatAvifDesc: "فشرده‌سازی نسل جدید",
         formatPsdDesc: "لایه‌های فتوشاپ",
-        aiEnhance: "افزایش کیفیت هوشمند",
-        enhanceEngine: "موتور افزایش کیفیت",
-        engineFast: "Fast Clean (پردازنده)",
-        engineRealESRGAN: "Real-ESRGAN (گرافیک)",
-        detectedGpuLabel: "کارت گرافیک:",
-        autoDetectGPU: "تشخیص خودکار",
-        autoDetectGPUTooltip: "تشخیص خودکار کارت گرافیک و تنظیم بهینه‌ترین موتور افزایش کیفیت",
-        hardwareScan: "در حال بررسی...",
         noStitch: "بدون چسباندن (تغییر فرمت)",
         inactiveNoStitch: "بدون چسباندن",
         zip: "فشرده‌سازی ZIP",
@@ -297,7 +275,6 @@ const translations = {
         tipHeight: "حداکثر ارتفاع هر برش (پیش‌فرض ۱۶۰۰۰ پیکسل برای ایمنی WebP و روان بودن مرورگر)",
         tipQuality: "کیفیت فشرده‌سازی خروجی از ۱ تا ۱۰۰. کیفیت ۹۰ تا ۹۵ از نظر بصری با ۱۰۰ یکسان است و حجم فایل را ۳۰ تا ۴۰ درصد کم می‌کند",
         tipFormat: "انتخاب فرمت خروجی تصویر (JPG, PNG, WebP فشرده، یا PSD لایه‌باز)",
-        tipAiEnhance: "ارتقای هوشمند کیفیت با دو موتور: بازسازی و بزرگ‌نمایی ۲ برابر با پردازنده (CPU) یا هوش مصنوعی Real-ESRGAN (GPU)",
         tipNoStitch: "پردازش، ریسایز و واترمارک مجزای فایل‌ها بدون چسباندن آن‌ها در یک نوار بلند وب‌تون",
         tipArchive: "بسته‌بندی خودکار خروجی در قالب فایل فشرده، سند پی‌دی‌اف یا کتاب الکترونیک کمیک",
         tipZip: "فشرده‌سازی خودکار تصاویر خروجی در یک فایل ZIP",
@@ -385,7 +362,6 @@ const translations = {
         queueItemsChapters: "{0} چپتر",
         queueItemsPages: "{0} صفحه",
         queueFolders: "{0} از {1} پوشه",
-        queueChipEnhance: "افزایش کیفیت",
         queueChipWatermark: "واترمارک",
         queueChipNoStitch: "بدون چسباندن",
         openFolder: "باز کردن پوشه",
@@ -403,8 +379,6 @@ const translations = {
         dropHint: "پوشه یا فایل PDF / ZIP / CBZ را اینجا رها کنید",
         featFast: "چسباندن سریع",
         featFastDesc: "چسباندن تصاویر با سرعت بالا و الگوریتم‌های بهینه.",
-        featAI: "افزایش کیفیت هوشمند",
-        featAIDesc: "بهبود هوشمند کیفیت برای نتایج واضح‌تر.",
         featFormat: "چندفرمتی",
         featFormatDesc: "پشتیبانی از JPG, JFIF, PNG, WEBP, AVIF, PSD, ZIP, PDF و CBZ.",
         featBatch: "پردازش گروهی",
@@ -414,8 +388,6 @@ const translations = {
         statusLabel: "وضعیت",
         elapsedLabel: "گذشته",
         etaLabel: "زمان باقیمانده",
-        statusEnhancing: "افزایش کیفیت...",
-        statusDenoising: "افزایش کیفیت (پردازنده)...",
         statusProcessing: "در حال پردازش...",
         statusStitching: "چسباندن...",
         statusSlicing: "برش...",
@@ -528,7 +500,6 @@ const translations = {
 let currentLang = 'fa';
 let queueState = { jobs: [], active: false }; // kept in sync by onQueueChanged
 let isInitializing = true;
-let cachedGPUInfo = null;
 
 function toggleLanguage() {
     const newLang = currentLang === 'en' ? 'fa' : 'en';
@@ -627,22 +598,8 @@ function setLanguage(lang) {
         updateDirectoryInspection(dirInput.value.trim());
     }
 
-    if (typeof updateEngineIcon === 'function') {
-        updateEngineIcon();
-    }
-
     if (typeof hideTooltipPopup === 'function') {
         hideTooltipPopup();
-    }
-
-    // Refresh detected GPU info in the newly active language
-    if (cachedGPUInfo && typeof renderGPUInfo === 'function') {
-        renderGPUInfo(cachedGPUInfo);
-    } else {
-        const nameEl = document.getElementById('gpu-name-text');
-        if (nameEl && (!cachedGPUInfo || !cachedGPUInfo.name)) {
-            nameEl.textContent = texts.hardwareScan || (lang === 'fa' ? 'در حال بررسی...' : 'Scanning...');
-        }
     }
 
     if (typeof renderUpdateUI === 'function') {
@@ -2168,163 +2125,7 @@ function updateTimer() {
     document.getElementById('timer').textContent = `${formattedHours}:${formattedMinutes}:${formattedSeconds}`;
 }
 
-function updateEngineIcon() {
-    const sel = document.getElementById('enhance-engine-select');
-    const badge = document.getElementById('engine-badge-icon');
-    if (!sel || !badge) return;
-    const isFa = (currentLang === 'fa');
-    if (sel.value === 'realesrgan') {
-        badge.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="engine-svg-realesrgan"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>';
-        badge.title = isFa ? 'مدل پردازش گرافیکی Real-ESRGAN' : 'Real-ESRGAN (GPU Engine)';
-    } else {
-        badge.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="engine-svg-fast"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
-        badge.title = isFa ? 'بازسازی و بزرگ‌نمایی ۲ برابر با پردازنده' : 'Fast Clean (CPU Engine, 2x)';
-    }
-}
-
-function formatGPUModelName(rawName) {
-    if (!rawName) return '';
-    let name = rawName.trim();
-    // Remove trademark/registered symbols and corporate suffixes
-    name = name.replace(/\([RTMrtm]+\)/gi, '').trim();
-    name = name.replace(/\b(Corporation|Corp\.?|Inc\.?|Technologies|Co\.,?|Ltd\.?)\b/gi, '').trim();
-    // In NVIDIA cards, "GeForce" is redundant when RTX or GTX is present
-    if (/geforce/i.test(name)) {
-        name = name.replace(/\bgeforce\b\s*/i, '');
-    }
-    // Remove verbose laptop/desktop/edition suffixes that eat horizontal space
-    name = name.replace(/\s*(Laptop GPU|Laptop|Mobile|with Max-Q Design|Desktop Edition|Desktop)\b/gi, '');
-    // In Intel/AMD cards, remove generic "Graphics" word
-    name = name.replace(/\s+Graphics\b/gi, '');
-    // Collapse spaces
-    name = name.replace(/\s{2,}/g, ' ').trim();
-    return name;
-}
-
-function renderGPUInfo(info) {
-    if (!info || !info.name) return;
-    cachedGPUInfo = info;
-    const row = document.getElementById('gpu-info-row');
-    const label = document.getElementById('gpu-info-label');
-    const nameEl = document.getElementById('gpu-name-text');
-    const vramEl = document.getElementById('gpu-vram-badge');
-    const iconEl = row ? row.querySelector('.gpu-icon') : null;
-    if (!row || !nameEl) return;
-
-    const isFa = (currentLang === 'fa');
-    const cleanName = formatGPUModelName(info.name);
-    nameEl.textContent = cleanName;
-
-    // VRAM Badge
-    if (vramEl) {
-        if (info.dedicated_vram_mb > 0) {
-            let vramText = '';
-            if (info.dedicated_vram_mb >= 1024) {
-                const gb = (info.dedicated_vram_mb / 1024).toFixed(1).replace('.0', '');
-                vramText = `${gb}GB`;
-            } else {
-                vramText = `${info.dedicated_vram_mb}MB`;
-            }
-            vramEl.textContent = vramText;
-            vramEl.style.display = 'inline-block';
-            vramEl.classList.toggle('capable', !!info.is_capable);
-        } else {
-            vramEl.textContent = isFa ? 'اشتراکی' : 'Shared';
-            vramEl.style.display = 'inline-block';
-            vramEl.classList.remove('capable');
-        }
-    }
-
-    // Status icon color
-    if (iconEl) {
-        iconEl.style.color = info.is_capable ? '#10b981' : '#f59e0b';
-    }
-
-    // Detailed informative tooltip
-    if (label) {
-        const vramDesc = info.dedicated_vram_mb > 0 ? `${info.dedicated_vram_mb} MB VRAM` : (isFa ? 'حافظه اشتراکی' : 'Shared Memory');
-        if (isFa) {
-            label.title = info.is_capable
-                ? `${info.name} • ${vramDesc} • مناسب مدل Real-ESRGAN`
-                : `${info.name} • ${vramDesc} • پیشنهاد: Fast Clean (پردازنده)`;
-        } else {
-            label.title = info.is_capable
-                ? `${info.name} • ${vramDesc} • Optimal for Real-ESRGAN`
-                : `${info.name} • ${vramDesc} • Recommended: Fast Clean (CPU)`;
-        }
-    }
-
-    row.style.display = 'flex';
-}
-window.renderGPUInfo = renderGPUInfo;
-
-async function autoDetectGPU() {
-    const btn = document.getElementById('btn-detect-gpu');
-    if (btn) btn.classList.add('loading');
-
-    try {
-        let res = null;
-        if (window.pywebview?.api?.auto_detect_enhance_engine) {
-            res = await window.pywebview.api.auto_detect_enhance_engine();
-        } else if (window.go?.main?.App?.AutoDetectEnhanceEngine) {
-            res = await window.go.main.App.AutoDetectEnhanceEngine();
-        }
-
-        if (!res) {
-            if (typeof showError === 'function') showError(currentLang === 'fa' ? 'خطا در شناسایی کارت گرافیک.' : 'Failed to detect GPU.');
-            return;
-        }
-
-        // Apply detected engine to dropdown
-        const sel = document.getElementById('enhance-engine-select');
-        if (sel && res.engine) {
-            sel.value = res.engine;
-            updateEngineIcon();
-            if (typeof updateSettings === 'function') updateSettings();
-        }
-
-        // Render detected GPU badge
-        renderGPUInfo(res);
-
-        // Friendly toast notification with bidi isolates
-        const isFa = (currentLang === 'fa');
-        const vramStr = res.dedicated_vram_mb >= 1024
-            ? (res.dedicated_vram_mb / 1024).toFixed(1).replace('.0', '') + (isFa ? ' گیگابایت' : ' GB')
-            : res.dedicated_vram_mb + (isFa ? ' مگابایت' : ' MB');
-
-        const shortName = formatGPUModelName(res.name);
-        const gpuNameIso = `\u2066${shortName}\u2069`;
-        const vramIso = `\u2066${vramStr}\u2069`;
-
-        let msg = '';
-        if (res.is_capable && res.has_exe) {
-            msg = isFa
-                ? `کارت گرافیک شناسایی شد: ${gpuNameIso} (${vramIso}). موتور افزایش کیفیت به Real-ESRGAN تغییر یافت.`
-                : `Capable GPU detected: ${shortName} (${vramStr}). Engine set to Real-ESRGAN (GPU).`;
-        } else if (res.is_capable && !res.has_exe) {
-            msg = isFa
-                ? `کارت گرافیک (${gpuNameIso}) شناسایی شد، اما فایل هوش مصنوعی یافت نشد. موتور Fast Clean انتخاب شد.`
-                : `GPU detected (${shortName}), but Real-ESRGAN executable was not found. Fast Clean selected.`;
-        } else {
-            msg = isFa
-                ? `کارت گرافیک شناسایی شد: ${gpuNameIso} (${vramIso}). جهت پایداری، موتور Fast Clean (پردازنده) انتخاب شد.`
-                : `Hardware detected: ${shortName} (${vramStr}). Fast Clean (CPU) selected for optimal stability.`;
-        }
-
-        if (typeof showSuccess === 'function') {
-            showSuccess(msg);
-        }
-    } catch (err) {
-        console.error('autoDetectGPU error:', err);
-        if (typeof showError === 'function') showError(String(err));
-    } finally {
-        if (btn) btn.classList.remove('loading');
-    }
-}
-window.autoDetectGPU = autoDetectGPU;
-
 function updateSettings() {
-    updateEngineIcon();
     if (isInitializing) return;
     const currentTheme = document.body.getAttribute('data-theme') || 'blue';
     // 0 is a valid start number, so only fall back to 1 when the input is empty/invalid.
@@ -2338,8 +2139,6 @@ function updateSettings() {
         zip_checked: document.getElementById('is-zip').checked,
         pdf_checked: document.getElementById('is-pdf').checked,
         cbz_checked: document.getElementById('is-cbz').checked,
-        enhance_checked: document.getElementById('enhance-quality').checked,
-        enhance_engine: document.getElementById('enhance-engine-select')?.value || 'fast',
         no_stitch_checked: document.getElementById('no-stitch').checked,
         selected_tab: document.querySelector('.tab-content.active')?.id || 'process',
         theme: currentTheme,
@@ -2739,8 +2538,6 @@ const PRESET_FIELD_DEFS = [
     { key: 'zip_checked', id: 'is-zip', type: 'check', def: false },
     { key: 'pdf_checked', id: 'is-pdf', type: 'check', def: false },
     { key: 'cbz_checked', id: 'is-cbz', type: 'check', def: false },
-    { key: 'enhance_checked', id: 'enhance-quality', type: 'check', def: false },
-    { key: 'enhance_engine', id: 'enhance-engine-select', type: 'value', def: 'fast' },
     { key: 'no_stitch_checked', id: 'no-stitch', type: 'check', def: false },
     { key: 'save_location', id: 'save-location-input', type: 'value', def: '' },
     { key: 'save_next_to_source', id: 'save-next-to-source', type: 'check', def: false },
@@ -2802,7 +2599,7 @@ function applyPresetValues(values) {
             }
         } else {
             // If field is not defined in this preset, do not overwrite global/engine preferences
-            if (f.key === 'enhance_engine' || f.key === 'thread_count') {
+            if (f.key === 'thread_count') {
                 return;
             }
             if (f.type === 'check') el.checked = !!f.def;
@@ -3525,11 +3322,6 @@ function setProgress(pct, instant) {
 window.setProgress = setProgress;
 
 var PROGRESS_STATUS_MAP = {
-    'Enhancing...': 'statusEnhancing',
-    'AI Enhancing...': 'statusEnhancing',
-    'status_enhancing': 'statusEnhancing',
-    'Denoising...': 'statusDenoising',
-    'status_denoising': 'statusDenoising',
     'Stitching...': 'statusStitching',
     'status_stitching': 'statusStitching',
     'Slicing...': 'statusSlicing',
@@ -3543,8 +3335,6 @@ var PROGRESS_STATUS_MAP = {
     'Complete': 'statusComplete',
     'status_complete': 'statusComplete',
     // Persian entries for status mode detection
-    'افزایش کیفیت...': 'statusEnhancing',
-    'نویزگیری...': 'statusDenoising',
     'چسباندن...': 'statusStitching',
     'برش...': 'statusSlicing',
     'در حال پردازش...': 'statusProcessing',
@@ -3640,7 +3430,6 @@ var STEP_ALIASES = {
     'scan': 'scan',
     'scanning': 'scan',
     'stitching': 'process',
-    'enhancing': 'process',
     'slicing': 'process',
     'process': 'process',
     'processing': 'process',
@@ -4356,7 +4145,6 @@ function queueChips(job) {
     const chips = [];
     if (p.custom_width_checked && p.width) chips.push(p.width + 'px');
     chips.push(String(p.save_format || 'JPG').toUpperCase());
-    if (p.enhance_checked) chips.push(queueText('queueChipEnhance'));
     if (p.watermark_enabled) chips.push(queueText('queueChipWatermark'));
     if (p.no_stitch_checked) chips.push(queueText('queueChipNoStitch'));
     if (p.zip_checked) chips.push('ZIP');

@@ -13,8 +13,6 @@
             zip_checked: !!document.getElementById('is-zip')?.checked,
             pdf_checked: !!document.getElementById('is-pdf')?.checked,
             cbz_checked: !!document.getElementById('is-cbz')?.checked,
-            enhance_checked: !!document.getElementById('enhance-quality')?.checked,
-            enhance_engine: document.getElementById('enhance-engine-select')?.value || 'fast',
             no_stitch_checked: !!document.getElementById('no-stitch')?.checked,
             watermark_enabled: !!document.getElementById('watermark-enabled')?.checked,
             watermark_path: document.getElementById('watermark-path')?.value || '',
@@ -70,8 +68,6 @@
         folderName: (path) => window.go?.main?.App?.FolderName(path),
         inspect_directory: (path) => window.go?.main?.App?.InspectDirectory(path),
         get_app_version: () => window.go?.main?.App?.GetAppVersion(),
-        auto_detect_enhance_engine: () => window.go?.main?.App?.AutoDetectEnhanceEngine(),
-        get_gpu_info: () => window.go?.main?.App?.GetGPUInfo(),
         check_for_update: () => window.go?.main?.App?.CheckForUpdate(),
         open_url: (url) => {
             if (window.go?.main?.App?.OpenURL) {

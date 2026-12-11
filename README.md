@@ -17,7 +17,7 @@
 
 **PhotoSlicer** is a blazing-fast, aesthetically stunning, cross-platform desktop application designed specifically for **Webtoon, Manhwa, and Manga translators, scanlation teams, and editors**. Completely rewritten in **Go** and **Wails v2**, it delivers pure native performance with an ultra-lightweight memory footprint and zero external runtime dependencies (no Python or heavy runtimes required).
 
-It automates the entire webtoon production workflow: seamless vertical stitching, high-fidelity bicubic resizing, smart content-aware slicing without cutting through speech bubbles or artwork, flexible watermarking, dual-engine image enhancement, and multi-format exports.
+It automates the entire webtoon production workflow: seamless vertical stitching, high-fidelity bicubic resizing, smart content-aware slicing without cutting through speech bubbles or artwork, flexible watermarking, and multi-format exports.
 
 ---
 
@@ -47,16 +47,12 @@ It automates the entire webtoon production workflow: seamless vertical stitching
 * **Native Go Architecture:** High-speed multi-threaded pipeline using Go goroutines and worker pools for 2x–3x faster processing, encoding, and sorting.
 * **Smart Stitching:** Seamlessly merges fragmented vertical panels into continuous long strips.
 * **Content-Aware Slicing:** Uses an intelligent boundary-detection algorithm (`Comparison Detector`) to identify safe cutting gaps (whitespaces and gutters) so speech bubbles and artwork are **never split in half**.
-* **Dual-Engine Quality Enhancement:**
-  * ⚡ **Fast Clean (CPU):** Built-in restore & 2x upscale for comics, no GPU needed: removes JPEG noise, realigns colour to the ink lines and sharpens outlines and text without halos, across all CPU cores.
-  * 🔥 **Real-ESRGAN (GPU):** State-of-the-art AI upscaler powered by NCNN Vulkan to upscale and clarify low-resolution artwork.
-  * 🎮 **Automatic Hardware Detection:** Scans dedicated GPU & VRAM on startup to automatically select Real-ESRGAN for capable systems (>= 2GB VRAM), with an on-demand Auto Detect button in Settings.
 * **Format Mastery:** Supports input from **JPG, JFIF, PNG, WEBP, AVIF,** and layered **PSD** files.
 * **PDF Input:** Choose a **PDF / ZIP / CBZ** file with the file button, drop it onto the source field, or paste its path. Folders containing PDFs work in batch mode too. Embedded images retain their original resolution; image-free pages render at **144 DPI**, including those in mixed documents. PDFium is embedded in the application, so no extra tools are required. Password-protected PDFs are not supported.
 * **Multi-Mode Processing:**
   * **Single Mode:** Point to a folder of images to process a single chapter.
   * **Batch Mode:** Point to a parent directory containing multiple chapter folders; PhotoSlicer processes each chapter sequentially with full progress tracking.
-* **No-Stitch Mode:** Process, resize, enhance, watermark, and slice images individually without stitching them into a vertical strip first.
+* **No-Stitch Mode:** Process, resize, watermark, and slice images individually without stitching them into a vertical strip first.
 
 ### 🖼️ Smart Watermarking System
 
@@ -129,8 +125,6 @@ Download the latest release archive from [Releases](https://github.com/esmail-mk
 | 🐧 **Linux (x64)** | `PhotoSlicer-v<Version>-Linux.zip` | `./PhotoSlicer` |
 | 🍎 **macOS (x64/ARM)** | `PhotoSlicer-v<Version>-macOS.zip` | `PhotoSlicer.app` |
 
-> ℹ️ Each package comes bundled with the `up-model/` directory containing AI models.
->
 > 🍎 **Note for macOS users (Fixing "damaged and can't be opened" error):**  
 > Due to Apple's Gatekeeper security policy on unsigned apps downloaded via Telegram or web browsers, macOS may block the app with a misleading message: `"PhotoSlicer is damaged and can't be opened"`. To run it, run this command once in Terminal:
 > ```bash
@@ -177,6 +171,23 @@ The optimized standalone binary will be created in `build/bin/` (approx. 15–20
 
 ---
 
+## 🖥️ Headless CLI (Servers & Containers)
+
+The processing engine runs without Wails, a WebView or a display, so the same pipeline can run over SSH or inside a container:
+
+```bash
+go build -o photoslicer ./cmd/photoslicer
+
+./photoslicer -in ./chapter-01 -out ./Results           # one chapter
+./photoslicer -in ./series -out ./Results -batch -cbz   # every sub-folder as a chapter
+./photoslicer -in ./chapter.zip -format webp -width 900 # archive or PDF input
+./photoslicer -in ./series -list                        # dry run: what would be processed
+```
+
+`-h` lists every flag (format, quality, slice height, watermark, filename pattern, packaging, workers). The exit code is non-zero when any chapter fails, and Ctrl-C stops the job cleanly.
+
+---
+
 ## 🎮 How to Use
 
 ```
@@ -201,7 +212,6 @@ The optimized standalone binary will be created in `build/bin/` (approx. 15–20
 
 ### 3️⃣ Additional Processing Options
 
-* **AI Enhance:** Check to enable image enhancement. Choose between **Fast Clean (CPU)** or **Real-ESRGAN (GPU)** in the Settings tab.
 * **No Stitch:** Slices and resizes individual images without stitching them into a vertical continuous strip first.
 * **Package Formats:** Optionally wrap the output into a **ZIP Archive**, **PDF Document**, or **CBZ Archive**.
 
@@ -269,7 +279,6 @@ Navigate to **Settings → Appearance → Custom Color** to design your own pale
 | **Desktop Framework** | **Wails v2** (Native WebView2 on Windows, WebKitGTK on Linux, WebKit on macOS) |
 | **Image Processing** | `github.com/disintegration/imaging`, pure-Go encoders & decoders |
 | **Document & Container Encoders** | Pure-Go PDF, layered PSD, ZIP, and CBZ writers; embedded PDFium (WebAssembly) for PDF input |
-| **AI Upscaling** | **Real-ESRGAN** (NCNN Vulkan GPU) & **Fast Clean** (CPU engine) |
 | **Frontend UI** | Modern HTML5, CSS3 Glassmorphism, Vanilla JavaScript |
 
 ---

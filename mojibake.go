@@ -66,12 +66,6 @@ func sanitizeSettingsPresets(settings map[string]interface{}) bool {
 						modified = true
 					}
 				}
-				if vals, ok := pMap["values"].(map[string]interface{}); ok {
-					if _, hasEng := vals["enhance_engine"]; !hasEng {
-						vals["enhance_engine"] = "fast"
-						modified = true
-					}
-				}
 			}
 		}
 	}
@@ -104,12 +98,6 @@ func fixPresetsJSONMojibake(jsonText string) string {
 						modified = true
 					}
 				}
-				if vals, ok := pMap["values"].(map[string]interface{}); ok {
-					if _, hasEng := vals["enhance_engine"]; !hasEng {
-						vals["enhance_engine"] = "fast"
-						modified = true
-					}
-				}
 			}
 		}
 	case map[string]interface{}:
@@ -120,12 +108,6 @@ func fixPresetsJSONMojibake(jsonText string) string {
 				modified = true
 			}
 		}
-		if vals, ok := v["values"].(map[string]interface{}); ok {
-			if _, hasEng := vals["enhance_engine"]; !hasEng {
-				vals["enhance_engine"] = "fast"
-				modified = true
-			}
-		}
 		if presets, ok := v["presets"].([]interface{}); ok {
 			for _, item := range presets {
 				if pMap, ok := item.(map[string]interface{}); ok {
@@ -133,12 +115,6 @@ func fixPresetsJSONMojibake(jsonText string) string {
 						fixed := FixCP1256Mojibake(name)
 						if fixed != name {
 							pMap["name"] = fixed
-							modified = true
-						}
-					}
-					if vals, ok := pMap["values"].(map[string]interface{}); ok {
-						if _, hasEng := vals["enhance_engine"]; !hasEng {
-							vals["enhance_engine"] = "fast"
 							modified = true
 						}
 					}

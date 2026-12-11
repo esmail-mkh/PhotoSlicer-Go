@@ -14,8 +14,6 @@ const (
 	DefaultWidth      = 800
 	DefaultHeight     = 16000
 	DefaultQuality    = 95
-	MinEnhanceHeight  = 32
-	MaxEnhanceHeight  = 30000
 )
 
 var SupportedExtensions = map[string]bool{

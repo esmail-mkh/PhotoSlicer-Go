@@ -4,7 +4,6 @@ import {updater} from '../models';
 
 export function AppReady():Promise<void>;
 
-export function AutoDetectEnhanceEngine():Promise<Record<string, any>>;
 
 export function CheckForUpdate():Promise<updater.UpdateInfo>;
 
@@ -22,7 +21,6 @@ export function GetAppVersion():Promise<string>;
 
 export function GetClipboardText():Promise<string>;
 
-export function GetGPUInfo():Promise<Record<string, any>>;
 
 export function GetQueue():Promise<Record<string, any>>;
 

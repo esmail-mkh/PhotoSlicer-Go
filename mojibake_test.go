@@ -80,8 +80,8 @@ func TestSanitizeSettingsPresets(t *testing.T) {
 		t.Errorf("expected preset name 'چسباندن عادی', got %v", pMap["name"])
 	}
 	vals := pMap["values"].(map[string]interface{})
-	if vals["enhance_engine"] != "fast" {
-		t.Errorf("expected enhance_engine to be backfilled with 'fast', got %v", vals["enhance_engine"])
+	if vals["width"] != 800 {
+		t.Errorf("expected preset width to be preserved as 800, got %v", vals["width"])
 	}
 	if settings["default_preset"] != "چسباندن عادی" {
 		t.Errorf("expected default_preset 'چسباندن عادی', got %v", settings["default_preset"])
