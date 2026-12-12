@@ -1,8 +1,28 @@
-[🇮🇷 **فارسی**](#-فوتو-اسلایسر-نسخه-۵۶-خروجی-jpeg-سبک‌تر-الگوی-نام‌گذاری-کلیک‌پذیر-و-رفع-باگ‌ها) | [🇬🇧 **English**](#-photoslicer-v56-smaller-jpeg-output-clickable-filename-placeholders--fixes)
+[🇮🇷 **فارسی**](#-فوتو-اسلایسر-نسخه-۵۷-چسباندن-۴-برابر-سریع‌تر-بنر-خودکار-چپتر-و-اجرای-آنی) | [🇬🇧 **English**](#-photoslicer-v57-4x-faster-stitching-auto-chapter-banners--instant-launch)
 
 ---
 
 <div dir="rtl">
+
+# 🚀 فوتو اسلایسر نسخه ۵.۷: چسباندن ۴ برابر سریع‌تر، بنر خودکار چپتر و اجرای آنی
+
+**نسخه ۵.۷ منتشر شد!** این نسخه سرعت چسباندن و برش تصاویر را تا حدود **۴ برابر** افزایش می‌دهد، امکان افزودن خودکار **بنر ابتدا و انتهای چپتر** را اضافه می‌کند، مشکل صفحه مشکی هنگام اجرا را برطرف کرده و برنامه را در حدود نیم ثانیه بالا می‌آورد و چند بهبود کلیدی در آرشیو و نام‌گذاری می‌آورد.
+
+### 🌟 تغییرات جدید (نسخه ۵.۷)
+
+* **⚡ چسباندن و برش تا ۴ برابر سریع‌تر:**
+  * اسکن مستقیم پیکسل‌های `RGBA` در تشخیص خطوط برش (بیش از ۳۰۰ برابر سریع‌تر با خروجی کاملاً یکسان).
+  * ریسایزر اختصاصی سطری `Catmull-Rom` با نوشتن مستقیم روی بوم (Canvas) و بازاستفاده از بافرها.
+  * دیکود سریع‌تر JPEG با `jpegn` (همراه با محافظت در برابر فایل‌های ناقص/خراب)، حذف کپی اضافه در تصاویر مات و بافردار کردن خروجی PDF.
+* **🎞️ بنر خودکار ابتدا و انتهای چپتر (Intro / Outro):** انتخاب تصویر بنر شروع و/یا پایان (کریدیت) در تنظیمات و پریست‌ها با هم‌عرض‌سازی خودکار نسبت به چپتر؛ در دو حالت **صفحه جداگانه** (بدون افتادن واترمارک روی بنر) و **چسبیده به چپتر**، سازگار با `ZIP`، `CBZ`، `PDF`، `PSD` و حالت بدون چسباندن.
+* **🚀 اجرای آنی بدون صفحه مشکی:** حذف تأخیر ۱ تا ۲ ثانیه‌ای صفحه مشکی هنگام باز شدن برنامه؛ پنجره و آیکون تسک‌بار هم‌زمان و با رابط کاربری کاملاً رندرشده در حدود نیم ثانیه ظاهر می‌شوند (بدون تأثیر روی شتاب‌دهی GPU در Real-ESRGAN).
+* **🔢 شماره‌ی شروع قابل تنظیم برای نام فایل‌ها:** امکان شروع شماره‌گذاری خروجی‌ها از هر عدد دلخواه (از جمله `0`) در تنظیمات و پریست‌ها.
+* **📦 بهبودهای آرشیو و درگ‌ودراپ:**
+  * رفع مشکل Drag & Drop فایل و پوشه در ویندوز.
+  * حفظ دقیق ترتیب صفحات زیرپوشه‌های داخل فایل ZIP، جداسازی پوشه استخراج آرشیوهای همنام (مثل `1.zip` و `1.cbz`)، پاک‌سازی خروجی‌های ناتمام هنگام خطا/توقف و گزارش آرشیوهای خراب در پردازش دسته‌ای.
+* **🎨 بهبود جزئیات UI فارسی:** اصلاح فاصله متن از فلش دراپ‌داون‌ها در حالت راست‌به‌چپ (`RTL`) و رفع خطای 404 فونت.
+
+---
 
 # 🚀 فوتو اسلایسر نسخه ۵.۶: خروجی JPEG سبک‌تر، الگوی نام‌گذاری کلیک‌پذیر و رفع باگ‌ها
 
@@ -183,6 +203,26 @@
 فایل **ZIP** آخرین نسخه را از صفحه [Releases](https://github.com/esmail-mkh/PhotoSlicer-Go/releases/latest) دانلود کنید، اکسترکت کنید و `PhotoSlicer.exe` را اجرا کنید. لذت ببرید!
 
 </div>
+
+---
+
+# 🚀 PhotoSlicer v5.7: 4x Faster Stitching, Auto Chapter Banners & Instant Launch
+
+**Version 5.7 is here!** This release speeds up image stitching and slicing by roughly **4x**, adds automatic **Intro / Outro Chapter Banners**, eliminates the startup black screen with an ~0.55s launch, adds configurable starting output numbers, and fixes several archive and drag-and-drop issues.
+
+### 🌟 What's New (v5.7)
+
+* **⚡ ~4x Faster Stitching & Slicing:**
+  * Zero-allocation direct `*image.RGBA` scanning in `FindSafeCutPoints` (300x+ faster with bit-exact cut points).
+  * Custom row-major fixed-point `Catmull-Rom` resizer with pooled per-worker buffers, cached kernels, and direct-to-canvas blitting.
+  * Faster native `jpegn` JPEG decoding with trailing-EOI validation, skipped redundant flattening for opaque/watermarked JPEG slices, and buffered PDF writes.
+* **🎞️ Automatic Intro & Outro Chapter Banners:** Configure optional start cover and end credits images per preset with automatic width matching to each chapter. Supports **Separate Page** mode (keeps banners clean without chapter watermarks) and **Stitch with Chapter** mode across folder, `ZIP`, `CBZ`, `PDF`, `PSD`, and No-Stitch workflows.
+* **🚀 Instant Launch Without Black Screen:** Eliminates the 1–2s black startup screen on Windows by removing WebView2 UI GPU cold-start latency and revealing the window and taskbar button together once the first frame is painted (~0.55s; Real-ESRGAN Vulkan GPU acceleration is unaffected).
+* **🔢 Configurable Output Starting Number:** Start slice/page numbering from any number (including `0`) in Settings and presets.
+* **📦 Archive & Drag-and-Drop Fixes:**
+  * Restored drag-and-drop path resolution on Windows.
+  * Preserved subfolder page ordering inside ZIP archives, isolated same-name archive extractions (e.g. `1.zip` and `1.cbz`), cleaned up failed/stopped outputs automatically, and reported broken batch archives clearly.
+* **🎨 UI Polish:** Improved RTL/LTR dropdown arrow spacing for Persian labels and fixed a missing font 404.
 
 ---
 

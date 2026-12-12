@@ -347,19 +347,16 @@ jobs:
 
             # 🚀 فوتو اسلایسر نسخه ${{ env.CLEAN_VERSION }}
 
-            **نسخه ${{ env.CLEAN_VERSION }} با پشتیبانی از ورودی PDF، سیستم بررسی خودکار آپدیت، شتاب‌بخشی چشمگیر به پردازش و چسباندن تصاویر، پشتیبانی از فرمت JFIF و بهینه‌سازی‌های جامع منتشر شد!**
-            پکیج‌های بومی و مستقل سیستم‌عامل‌های **Windows**, **Linux** و **macOS** با سرعت و پایداری بالا آماده دانلود هستند.
+            **نسخه ${{ env.CLEAN_VERSION }} با حدود ۴ برابر سرعت بیشتر در چسباندن و برش تصاویر، قابلیت بنر خودکار ابتدا و انتهای چپتر، اجرای آنی بدون صفحه مشکی، شماره‌گذاری قابل تنظیم و بهبودهای آرشیو منتشر شد!**
+            پکیج‌های بومی و مستقل سیستم‌عامل‌های **Windows**, **Linux** و **macOS** آماده دانلود هستند.
 
             ### 🌟 ویژگی‌ها و بهبودهای جدید (نسخه ${{ env.CLEAN_VERSION }})
-            * **📄 پشتیبانی کامل از ورودی PDF (Single & Batch):** انتخاب و پردازش مستقیم فایل‌های PDF برای استخراج تصاویر یا رندر باکیفیت صفحات در هر دو حالت تکی و دسته‌ای.
-            * **⚡ شتاب‌بخشی چشمگیر به چسباندن تصاویر:** بازنویسی و موازی‌سازی کپی بافرها جهت مونتاژ بلادرنگ و فوق‌سریع بوم تصاویر بلند وب‌تون و مانهوا با حداقل مصرف رم.
-            * **🔄 بررسی خودکار آپدیت:** بررسی نسخه جدید در پس‌زمینه از گیت‌هاب با بج درخشان در هدر، پالت ۳-نقطه‌ای جمع‌وجور تم‌ها و وضعیت نسخه در About Us.
-            * **🖼️ پشتیبانی از فرمت تصویر JFIF:** اضافه شدن کامل پسوند `.jfif` به موتور ورودی، اسکن پوشه، آرشیوها و مسیر سریع تولید PDF.
-            * **🎮 تشخیص خودکار کارت گرافیک و VRAM:** اسکن مستقیم DXGI سخت‌افزار و انتخاب هوشمند خودکار بین Real-ESRGAN و Fast Clean با دکمه Auto Detect.
-            * **🛡️ بازیابی خودکار و محافظت از پریست‌ها:** خودترمیمی و بازگردانی خودکار تنظیمات از فایل پشتیبان و جلوگیری از رونویسی با پریست‌های خالی.
-            * **✂️ الگوریتم برش متعادل و حذف برش‌های ریز:** تلورانس تا ۱۵٪ برای حاشیه‌های امن پنل‌ها، تقسیم مساوی فاصله‌های بزرگ و افزایش حداقل ارتفاع برش به ۵۰۰ پیکسل.
-            * **💾 امنیت دیسک و هماهنگی با اکسپلورر:** نام‌گذاری زمان‌دار خروجی‌ها با تاریخ و ساعت، تخلیه بافر به دیسک (`Sync`)، رفرش خودکار فایل اکسپلورر با `SHChangeNotify` و حل مشکل مسیرهای فاصله‌دار.
-            * **⏱️ پایداری رابط کاربری:** فریز دقیق تایمر پردازش در وضعیت Pause، همگام‌سازی انیمیشن پالس کلید شروع و ممیزی کامل امنیتی.
+            * **⚡ چسباندن و برش تا ۴ برابر سریع‌تر:** اسکن مستقیم `RGBA` در تشخیص خطوط برش (۳۰۰+ برابر سریع‌تر با خروجی کاملاً یکسان)، ریسایزر اختصاصی سطری `Catmull-Rom` با نوشتن مستقیم روی بوم، دیکود سریع‌تر JPEG با `jpegn` و نوشتن بافردار PDF.
+            * **🎞️ بنر خودکار ابتدا و انتهای چپتر (Intro / Outro):** افزودن خودکار بنر شروع و/یا کریدیت پایان در تنظیمات و پریست‌ها با هم‌عرض‌سازی خودکار، در دو حالت **صفحه جداگانه** (بدون واترمارک روی بنر) و **چسبیده به چپتر**.
+            * **🚀 اجرای آنی بدون صفحه مشکی:** رفع مکث ۱ تا ۲ ثانیه‌ای صفحه مشکی هنگام اجرای برنامه در ویندوز و نمایش هم‌زمان پنجره و آیکون تسک‌بار در حدود نیم ثانیه (بدون تأثیر روی GPU در Real-ESRGAN).
+            * **🔢 شماره‌ی شروع قابل تنظیم برای خروجی‌ها:** امکان شروع شماره‌گذاری فایل‌ها از هر عدد دلخواه (از جمله `0`) در تنظیمات و پریست‌ها.
+            * **📦 رفع باگ‌های آرشیو و درگ‌ودراپ:** اصلاح Drag & Drop ویندوز، حفظ ترتیب صفحات زیرپوشه‌های ZIP، جداسازی استخراج آرشیوهای همنام، پاک‌سازی خروجی‌های ناتمام و گزارش آرشیوهای خراب.
+            * **🎨 بهبود جزئیات UI فارسی:** اصلاح فاصله متن از فلش دراپ‌داون‌ها در حالت راست‌به‌چپ (`RTL`) و رفع 404 فونت.
 
             ---
 
@@ -376,19 +373,16 @@ jobs:
 
             # 🚀 PhotoSlicer v${{ env.CLEAN_VERSION }}
 
-            **Version ${{ env.CLEAN_VERSION }} brings native PDF input support, an automatic update checker, blazing fast image stitching, JFIF support, and comprehensive system stability!**
-            Blazing fast native standalone builds for **Windows**, **Linux**, and **macOS** are ready.
+            **Version ${{ env.CLEAN_VERSION }} delivers ~4x faster image stitching and slicing, automatic Intro/Outro chapter banners, an instant black-screen-free launch, configurable starting numbers, and archive/drag-and-drop fixes!**
+            Standalone native builds for **Windows**, **Linux**, and **macOS** are ready.
 
             ### 🌟 What's New (v${{ env.CLEAN_VERSION }})
-            * **📄 Native PDF Input Support (Single & Batch):** Directly process and extract images from PDF documents in both Single and Batch modes with dedicated picker dialogs.
-            * **⚡ Blazing Fast Image Stitching:** Optimized parallel buffer assembly for instant stitching of ultra-tall manhwa canvas strips with minimal RAM footprint.
-            * **🔄 Automatic In-App Release Checker:** Background GitHub release checks with a pulsating header badge, compact 3-dot theme dropdown, and About Us status pill.
-            * **🖼️ JFIF Format Support:** Integrated `.jfif` support across directory scanning, batch processing, AI enhancement staging, and PDF generation.
-            * **🎮 GPU & VRAM Auto-Detection:** DXGI hardware inspection to automatically select between Real-ESRGAN and Fast Clean CPU, with an on-demand Auto Detect button.
-            * **🛡️ Self-Healing Settings & Preset Protection:** Automatic recovery from backup configs with strict guardrails preventing accidental overwrites.
-            * **✂️ Balanced Slicing & Micro-Slice Elimination:** 15% gutter tolerance for safe margins, even gap division, 500px minimum slice threshold, and trailing slice coalescing.
-            * **💾 Output Safety & Shell Integration:** Datetime-stamped folders, disk sync before closing archives, Windows `SHChangeNotify` shell refresh, and spaces-in-path fix.
-            * **⏱️ UI Polish & Accurate Timing:** Elapsed timer freezes cleanly on pause, scoped button pulse animations, and enhanced security against XSS.
+            * **⚡ ~4x Faster Stitching & Slicing:** Zero-allocation direct `*image.RGBA` cut-point detection (300x+ faster, bit-exact), custom row-major fixed-point `Catmull-Rom` resizer writing directly to the canvas, faster native `jpegn` JPEG decoding, and buffered PDF output.
+            * **🎞️ Automatic Intro & Outro Chapter Banners:** Attach optional start cover and end credits banners per preset with automatic width matching, supporting **Separate Page** (no chapter watermark on banners) and **Stitch with Chapter** modes across all formats and archives.
+            * **🚀 Instant Launch Without Black Screen:** Eliminates the 1–2s Windows startup black screen and reveals the window and taskbar button together in ~0.55s once the first frame is painted (Real-ESRGAN Vulkan GPU is unaffected).
+            * **🔢 Configurable Output Starting Number:** Start output numbering from any number (including `0`) in Settings and presets.
+            * **📦 Archive & Drag-and-Drop Fixes:** Restored Windows file drag-and-drop, preserved ZIP subfolder page order, isolated same-name archive extractions, cleaned up failed/stopped outputs, and reported broken archives in batches.
+            * **🎨 UI Polish:** Improved RTL/LTR dropdown arrow spacing and fixed a missing font 404.
 
             ---
 
