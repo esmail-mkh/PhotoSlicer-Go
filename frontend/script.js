@@ -125,6 +125,7 @@ const translations = {
         queueFolders: "{0} of {1} folders",
         queueChipEnhance: "Enhance",
         queueChipWatermark: "Watermark",
+        queueChipBanner: "Banner",
         queueChipNoStitch: "No stitch",
         openFolder: "Open Folder",
         proTool: "Professional Manhwa Tool",
@@ -248,6 +249,19 @@ const translations = {
         watermarkMargin: "Edge Margin",
         watermarkMarginUnit: "px",
         watermarkPathPlaceholder: "Choose a transparent PNG file...",
+        // Chapter Banners
+        bannerSettings: "Chapter Banners",
+        bannerSettingsDesc: "Automatically attach an intro cover or outro credits image to every chapter.",
+        bannerEnabled: "Enable Intro / Outro Banners",
+        introBannerPath: "Intro Banner (Start)",
+        outroBannerPath: "Outro Banner (End)",
+        introBannerPlaceholder: "Optional start image...",
+        outroBannerPlaceholder: "Optional credits image...",
+        bannerMode: "Placement Mode",
+        bannerModeSeparate: "Separate Page",
+        bannerModeStitch: "Stitch with Chapter",
+        clearBanner: "Clear",
+        browseBanner: "Browse Image",
         // Updates
         updateBadge: "Update",
         updateAvailableTitle: "New version {0} available! Click to download from GitHub",
@@ -387,6 +401,7 @@ const translations = {
         queueFolders: "{0} از {1} پوشه",
         queueChipEnhance: "افزایش کیفیت",
         queueChipWatermark: "واترمارک",
+        queueChipBanner: "بنر",
         queueChipNoStitch: "بدون چسباندن",
         openFolder: "باز کردن پوشه",
         proTool: "ابزار حرفه‌ای مانهوا و کمیک",
@@ -510,6 +525,19 @@ const translations = {
         watermarkMargin: "فاصله از لبه",
         watermarkMarginUnit: "پیکسل",
         watermarkPathPlaceholder: "یک فایل PNG شفاف انتخاب کنید...",
+        // Chapter Banners
+        bannerSettings: "بنر ابتدا و انتهای چپتر",
+        bannerSettingsDesc: "افزودن خودکار کاور ابتدا یا بنر کریدیت انتها به تمام چپترها (هم‌عرض چپتر).",
+        bannerEnabled: "فعال‌سازی بنر ابتدا / انتها",
+        introBannerPath: "بنر ابتدا (شروع)",
+        outroBannerPath: "بنر انتها (کریدیت)",
+        introBannerPlaceholder: "تصویر اختیاری شروع چپتر...",
+        outroBannerPlaceholder: "تصویر اختیاری پایان چپتر...",
+        bannerMode: "نحوه قرارگیری",
+        bannerModeSeparate: "صفحه جداگانه",
+        bannerModeStitch: "چسبیده به چپتر",
+        clearBanner: "پاک کردن",
+        browseBanner: "انتخاب تصویر",
         // Updates
         updateBadge: "بروزرسانی",
         updateAvailableTitle: "نسخه جدید {0} در دسترس است! برای دانلود و مشاهده در گیتهاب کلیک کنید",
@@ -2359,6 +2387,10 @@ function updateSettings() {
         watermark_count: parseInt(document.getElementById('watermark-count')?.value) || 1,
         watermark_edge: document.getElementById('watermark-edge')?.value || 'right',
         watermark_margin: parseInt(document.getElementById('watermark-margin')?.value) || 0,
+        banner_enabled: document.getElementById('banner-enabled')?.checked || false,
+        intro_banner_path: document.getElementById('intro-banner-path')?.value || '',
+        outro_banner_path: document.getElementById('outro-banner-path')?.value || '',
+        banner_mode: document.getElementById('banner-mode')?.value || 'separate',
         presets: appPresets,
         default_preset: defaultPresetName
     };
@@ -2753,7 +2785,11 @@ const PRESET_FIELD_DEFS = [
     { key: 'watermark_path', id: 'watermark-path', type: 'value', def: '' },
     { key: 'watermark_count', id: 'watermark-count', type: 'int', def: 1 },
     { key: 'watermark_edge', id: 'watermark-edge', type: 'value', def: 'right' },
-    { key: 'watermark_margin', id: 'watermark-margin', type: 'int', def: 0 }
+    { key: 'watermark_margin', id: 'watermark-margin', type: 'int', def: 0 },
+    { key: 'banner_enabled', id: 'banner-enabled', type: 'check', def: false },
+    { key: 'intro_banner_path', id: 'intro-banner-path', type: 'value', def: '' },
+    { key: 'outro_banner_path', id: 'outro-banner-path', type: 'value', def: '' },
+    { key: 'banner_mode', id: 'banner-mode', type: 'value', def: 'separate' }
 ];
 
 function escapeHtml(s) {
@@ -2812,6 +2848,7 @@ function applyPresetValues(values) {
     if (typeof syncFormatDropdown === 'function') syncFormatDropdown();
     if (typeof refreshSaveLocationState === 'function') refreshSaveLocationState();
     if (typeof toggleWatermarkOptions === 'function') toggleWatermarkOptions();
+    if (typeof toggleBannerOptions === 'function') toggleBannerOptions();
     if (typeof refreshFilenamePreview === 'function') refreshFilenamePreview();
     if (typeof syncControlStates === 'function') syncControlStates();
     updateSettings();
@@ -4115,6 +4152,40 @@ function toggleWatermarkOptions() {
     updateSettings();
 }
 
+/* ============================================
+   Chapter Banners (Intro / Outro) UI Helpers
+   ============================================ */
+function selectBannerFile(inputId) {
+    if (!window.pywebview?.api?.select_banner_file) return;
+    pywebview.api.select_banner_file().then(function(res) {
+        if (!res) return;
+        const path = Array.isArray(res) ? res[0] : res;
+        if (!path) return;
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.value = path;
+            updateSettings();
+        }
+    });
+}
+
+function clearBannerFile(inputId) {
+    const input = document.getElementById(inputId);
+    if (input && input.value !== '') {
+        input.value = '';
+        updateSettings();
+    }
+}
+
+function toggleBannerOptions() {
+    const el = document.getElementById('banner-enabled');
+    const enabled = el ? el.checked : false;
+    document.querySelectorAll('.banner-option').forEach(row => {
+        row.classList.toggle('disabled-by-checkbox', !enabled);
+    });
+    updateSettings();
+}
+
 function validateWatermarkSettings() {
     const countInput = document.getElementById('watermark-count');
     if (countInput) {
@@ -4358,6 +4429,7 @@ function queueChips(job) {
     chips.push(String(p.save_format || 'JPG').toUpperCase());
     if (p.enhance_checked) chips.push(queueText('queueChipEnhance'));
     if (p.watermark_enabled) chips.push(queueText('queueChipWatermark'));
+    if (p.banner_enabled && (p.intro_banner_path || p.outro_banner_path)) chips.push(queueText('queueChipBanner'));
     if (p.no_stitch_checked) chips.push(queueText('queueChipNoStitch'));
     if (p.zip_checked) chips.push('ZIP');
     if (p.pdf_checked) chips.push('PDF');

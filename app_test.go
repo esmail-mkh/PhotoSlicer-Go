@@ -377,3 +377,31 @@ func TestChangeProgressDrivesTheProgressBarAndTheQueue(t *testing.T) {
 		}
 	}
 }
+
+func TestBannerSettingsValidation(t *testing.T) {
+	app := NewApp()
+	app.settingsPathOverride = filepath.Join(t.TempDir(), "settings.json")
+	app.jsSink = func(string) {}
+
+	srcDir := t.TempDir()
+	resEmpty := app.runJob(map[string]interface{}{
+		"directory":         srcDir,
+		"banner_enabled":    true,
+		"intro_banner_path": "",
+		"outro_banner_path": "",
+		"banner_mode":       "separate",
+	}, true)
+	if resEmpty.Status != "failed" {
+		t.Fatalf("expected failed status when banner enabled with empty paths, got %+v", resEmpty)
+	}
+
+	resMissing := app.runJob(map[string]interface{}{
+		"directory":         srcDir,
+		"banner_enabled":    true,
+		"intro_banner_path": filepath.Join(t.TempDir(), "does_not_exist.jpg"),
+		"banner_mode":       "separate",
+	}, true)
+	if resMissing.Status != "failed" {
+		t.Fatalf("expected failed status when banner file does not exist, got %+v", resMissing)
+	}
+}

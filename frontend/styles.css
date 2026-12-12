@@ -1249,7 +1249,7 @@ body[data-tab="aboutUs"] .tab-content.active::-webkit-scrollbar-thumb:hover {
     background: rgba(0, 0, 0, 0.35);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 7px;
-    padding: 6px 12px;
+    padding: 6px 32px 6px 12px;
     color: var(--text-primary);
     font-family: 'Poppins', 'Vazirmatn', sans-serif;
     font-size: 0.8rem;
@@ -1261,6 +1261,9 @@ body[data-tab="aboutUs"] .tab-content.active::-webkit-scrollbar-thumb:hover {
     max-width: 100%;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+[dir="rtl"] .setting-select {
+    padding: 6px 12px 6px 32px;
 }
 .setting-select:focus {
     border-color: var(--theme-solid);
@@ -2821,7 +2824,7 @@ select {
     background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.3));
     border: 1.5px solid var(--input-border);
     color: var(--text-primary);
-    padding: 10px 14px;
+    padding: 10px 36px 10px 14px;
     border-radius: 10px;
     cursor: pointer;
     font-weight: 600;
@@ -2840,6 +2843,7 @@ select {
 }
 
 [dir="rtl"] select {
+    padding: 10px 14px 10px 36px;
     background-position: left 12px center;
     font-family: 'Vazirmatn', sans-serif !important;
 }

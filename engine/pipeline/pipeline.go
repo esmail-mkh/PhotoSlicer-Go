@@ -101,6 +101,10 @@ type PipelineOptions struct {
 	WatermarkEdge         string
 	WatermarkWidthPercent int
 	WatermarkMargin       int
+	BannerEnabled         bool
+	IntroBannerPath       string
+	OutroBannerPath       string
+	BannerMode            string // "separate" (default) or "stitch"
 	Controller            *Controller
 }
 
@@ -120,18 +124,47 @@ func ProcessBatchNoStitch(images []string, savePath string, opts PipelineOptions
 		}
 	}()
 
-	total := len(images)
-	if total == 0 {
+	if len(images) == 0 {
 		return savePath, nil
 	}
 
-	if opts.ProgressCallback != nil {
-		opts.ProgressCallback(0, 0, total, "Processing...")
+	introBanner := ""
+	outroBanner := ""
+	if opts.BannerEnabled {
+		introBanner = strings.TrimSpace(opts.IntroBannerPath)
+		outroBanner = strings.TrimSpace(opts.OutroBannerPath)
+	}
+
+	// Match banner width to custom width or the chapter's first page width.
+	bannerTargetW := 0
+	if introBanner != "" || outroBanner != "" {
+		if opts.IsCustomWidth && opts.NewWidth > 0 {
+			bannerTargetW = opts.NewWidth
+		} else if w, _, wErr := imageio.GetImageSizeFast(images[0]); wErr == nil && w > 0 {
+			bannerTargetW = w
+		}
 	}
 
 	type noStitchTask struct {
-		index int
-		path  string
+		index    int
+		path     string
+		isBanner bool
+	}
+
+	tasks := make([]noStitchTask, 0, len(images)+2)
+	if introBanner != "" {
+		tasks = append(tasks, noStitchTask{index: len(tasks), path: introBanner, isBanner: true})
+	}
+	for _, p := range images {
+		tasks = append(tasks, noStitchTask{index: len(tasks), path: p})
+	}
+	if outroBanner != "" {
+		tasks = append(tasks, noStitchTask{index: len(tasks), path: outroBanner, isBanner: true})
+	}
+	total := len(tasks)
+
+	if opts.ProgressCallback != nil {
+		opts.ProgressCallback(0, 0, total, "Processing...")
 	}
 
 	taskChan := make(chan noStitchTask, total)
@@ -174,18 +207,24 @@ func ProcessBatchNoStitch(images []string, savePath string, opts PipelineOptions
 					continue
 				}
 
-				// Resize if custom width
-				if opts.IsCustomWidth && opts.NewWidth > 0 {
-					wPercent := float64(opts.NewWidth) / float64(img.Bounds().Dx())
+				// Resize chapter pages if custom width, or banners to match chapter width.
+				targetW := 0
+				if task.isBanner {
+					targetW = bannerTargetW
+				} else if opts.IsCustomWidth && opts.NewWidth > 0 {
+					targetW = opts.NewWidth
+				}
+				if targetW > 0 {
+					wPercent := float64(targetW) / float64(img.Bounds().Dx())
 					hSize := int(math.Round(float64(img.Bounds().Dy()) * wPercent))
 					if hSize < 1 {
 						hSize = 1
 					}
-					img = imageio.ResizeBicubic(img, opts.NewWidth, hSize)
+					img = imageio.ResizeBicubic(img, targetW, hSize)
 				}
 
 				isPsd := strings.ToLower(opts.SaveFormat) == "psd"
-				if opts.WatermarkEnabled && !isPsd && opts.WatermarkPath != "" {
+				if opts.WatermarkEnabled && !task.isBanner && !isPsd && opts.WatermarkPath != "" {
 					img = watermark.ApplyWatermark(
 						img,
 						opts.WatermarkPath,
@@ -212,7 +251,7 @@ func ProcessBatchNoStitch(images []string, savePath string, opts PipelineOptions
 					saveErr = psd.SavePSDLayered(
 						img,
 						destFile,
-						opts.WatermarkEnabled,
+						opts.WatermarkEnabled && !task.isBanner,
 						opts.WatermarkPath,
 						opts.WatermarkCount,
 						opts.WatermarkEdge,
@@ -239,8 +278,8 @@ func ProcessBatchNoStitch(images []string, savePath string, opts PipelineOptions
 		}()
 	}
 
-	for i, p := range images {
-		taskChan <- noStitchTask{index: i, path: p}
+	for _, task := range tasks {
+		taskChan <- task
 	}
 	close(taskChan)
 	wg.Wait()
@@ -372,7 +411,50 @@ func MergerImages(inputFolder string, opts PipelineOptions) (string, error) {
 		}
 	}
 
-	result, err := imageio.GetConcatVOptimized(images, opts.NewWidth, opts.IsCustomWidth, opts.MaxWorkers)
+	introBanner := ""
+	outroBanner := ""
+	bannerMode := strings.ToLower(strings.TrimSpace(opts.BannerMode))
+	if bannerMode != "stitch" {
+		bannerMode = "separate"
+	}
+	if opts.BannerEnabled {
+		introBanner = strings.TrimSpace(opts.IntroBannerPath)
+		outroBanner = strings.TrimSpace(opts.OutroBannerPath)
+	}
+
+	stitchImages := images
+	stitchWidth := opts.NewWidth
+	stitchCustomWidth := opts.IsCustomWidth
+	separateIntro := introBanner
+	separateOutro := outroBanner
+	if bannerMode == "stitch" && (introBanner != "" || outroBanner != "") {
+		// Keep stitched banners sized to the chapter's own width even when custom
+		// width is off, so an oversized banner never upscales chapter pages.
+		if !stitchCustomWidth || stitchWidth <= 0 {
+			maxChapterW := 0
+			for _, p := range images {
+				if w, _, wErr := imageio.GetImageSizeFast(p); wErr == nil && w > maxChapterW {
+					maxChapterW = w
+				}
+			}
+			if maxChapterW > 0 {
+				stitchWidth = maxChapterW
+				stitchCustomWidth = true
+			}
+		}
+		stitchImages = make([]string, 0, len(images)+2)
+		if introBanner != "" {
+			stitchImages = append(stitchImages, introBanner)
+		}
+		stitchImages = append(stitchImages, images...)
+		if outroBanner != "" {
+			stitchImages = append(stitchImages, outroBanner)
+		}
+		separateIntro = ""
+		separateOutro = ""
+	}
+
+	result, err := imageio.GetConcatVOptimized(stitchImages, stitchWidth, stitchCustomWidth, opts.MaxWorkers)
 	if err != nil || result == nil {
 		return "", fmt.Errorf("failed to stitch images: %w", err)
 	}
@@ -414,6 +496,8 @@ func MergerImages(inputFolder string, opts PipelineOptions) (string, error) {
 		WatermarkEdge:         opts.WatermarkEdge,
 		WatermarkWidthPercent: opts.WatermarkWidthPercent,
 		WatermarkMargin:       opts.WatermarkMargin,
+		IntroBannerPath:       separateIntro,
+		OutroBannerPath:       separateOutro,
 		ImageKnownOpaque:      true,
 		CheckState: func() error {
 			if opts.Controller != nil {

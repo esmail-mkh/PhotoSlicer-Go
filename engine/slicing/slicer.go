@@ -3,6 +3,7 @@ package slicing
 import (
 	"fmt"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +40,10 @@ type SlicerOptions struct {
 	WatermarkEdge         string
 	WatermarkWidthPercent int
 	WatermarkMargin       int
+	// Optional intro/outro banner images saved as separate first/last pages
+	// resized to the composite width, without chapter watermarking.
+	IntroBannerPath string
+	OutroBannerPath string
 	// ImageKnownOpaque lets the pipeline skip a full alpha scan after it has
 	// already guaranteed an opaque composite.
 	ImageKnownOpaque bool
@@ -216,17 +221,31 @@ func Slicer(img image.Image, opts SlicerOptions) (result string, err error) {
 		cutPoints = []int{0, imgHeight}
 	}
 
+	introBanner := strings.TrimSpace(opts.IntroBannerPath)
+	outroBanner := strings.TrimSpace(opts.OutroBannerPath)
+	hasIntro := introBanner != ""
+	hasOutro := outroBanner != ""
+	sliceOffset := 0
+	if hasIntro {
+		sliceOffset = 1
+	}
+	totalOutputs := numSlices + sliceOffset
+	if hasOutro {
+		totalOutputs++
+	}
+
 	if opts.ProgressCallback != nil {
-		opts.ProgressCallback(0, 0, numSlices, "Slicing...")
+		opts.ProgressCallback(0, 0, totalOutputs, "Slicing...")
 	}
 
 	type sliceTask struct {
-		index int
-		start int
-		end   int
+		outputIndex int
+		start       int
+		end         int
+		bannerPath  string
 	}
 
-	taskChan := make(chan sliceTask, numSlices)
+	taskChan := make(chan sliceTask, totalOutputs)
 	var completedCount int64
 	var progressMu sync.Mutex
 	var (
@@ -254,58 +273,82 @@ func Slicer(img image.Image, opts SlicerOptions) (result string, err error) {
 					}
 				}
 
-				subRect := image.Rect(b.Min.X, b.Min.Y+t.start, b.Min.X+imgWidth, b.Min.Y+t.end)
-				var sliceImg image.Image
-				if sub, ok := img.(interface {
-					SubImage(r image.Rectangle) image.Image
-				}); ok {
-					sliceImg = sub.SubImage(subRect)
-				} else {
-					rgba := image.NewRGBA(image.Rect(0, 0, imgWidth, t.end-t.start))
-					for sy := t.start; sy < t.end; sy++ {
-						for sx := 0; sx < imgWidth; sx++ {
-							rgba.Set(sx, sy-t.start, img.At(b.Min.X+sx, b.Min.Y+sy))
-						}
-					}
-					sliceImg = rgba
-				}
-
 				isPsd := fmtLower == "psd"
-				if opts.WatermarkEnabled && !isPsd && opts.WatermarkPath != "" {
-					sliceImg = watermark.ApplyWatermark(
-						sliceImg,
-						opts.WatermarkPath,
-						opts.WatermarkCount,
-						opts.WatermarkEdge,
-						opts.WatermarkWidthPercent,
-						opts.WatermarkMargin,
-					)
+				var sliceImg image.Image
+				isBanner := t.bannerPath != ""
+
+				if isBanner {
+					rawBanner, err := imageio.OpenImageRobust(t.bannerPath)
+					if err != nil {
+						setFirstErr(fmt.Errorf("failed to open banner %s: %w", t.bannerPath, err))
+						continue
+					}
+					bb := rawBanner.Bounds()
+					bw, bh := bb.Dx(), bb.Dy()
+					if bw <= 0 || bh <= 0 {
+						setFirstErr(fmt.Errorf("invalid banner dimensions for %s", t.bannerPath))
+						continue
+					}
+					targetH := int(math.Round((float64(imgWidth) / float64(bw)) * float64(bh)))
+					if targetH < 1 {
+						targetH = 1
+					}
+					if targetH > hardMax {
+						targetH = hardMax
+					}
+					sliceImg = imageio.ResizeBicubic(rawBanner, imgWidth, targetH)
+				} else {
+					subRect := image.Rect(b.Min.X, b.Min.Y+t.start, b.Min.X+imgWidth, b.Min.Y+t.end)
+					if sub, ok := img.(interface {
+						SubImage(r image.Rectangle) image.Image
+					}); ok {
+						sliceImg = sub.SubImage(subRect)
+					} else {
+						rgba := image.NewRGBA(image.Rect(0, 0, imgWidth, t.end-t.start))
+						for sy := t.start; sy < t.end; sy++ {
+							for sx := 0; sx < imgWidth; sx++ {
+								rgba.Set(sx, sy-t.start, img.At(b.Min.X+sx, b.Min.Y+sy))
+							}
+						}
+						sliceImg = rgba
+					}
+
+					if opts.WatermarkEnabled && !isPsd && opts.WatermarkPath != "" {
+						sliceImg = watermark.ApplyWatermark(
+							sliceImg,
+							opts.WatermarkPath,
+							opts.WatermarkCount,
+							opts.WatermarkEdge,
+							opts.WatermarkWidthPercent,
+							opts.WatermarkMargin,
+						)
+					}
 				}
 
-				// t.index is 1-based; shift it so numbering starts at FilenameStartNumber.
 				filename := FormatFilename(
 					opts.FilenamePattern,
-					t.index-1+opts.FilenameStartNumber,
+					t.outputIndex+opts.FilenameStartNumber,
 					opts.FilenameDigits,
 					opts.SaveFormat,
 					filepath.Base(savePath),
-					numSlices,
+					totalOutputs,
 				)
 				destFile := filepath.Join(savePath, filename)
 
 				var saveErr error
 				if isPsd {
+					wmOnPage := opts.WatermarkEnabled && !isBanner
 					saveErr = psd.SavePSDLayered(
 						sliceImg,
 						destFile,
-						opts.WatermarkEnabled,
+						wmOnPage,
 						opts.WatermarkPath,
 						opts.WatermarkCount,
 						opts.WatermarkEdge,
 						opts.WatermarkWidthPercent,
 						opts.WatermarkMargin,
 					)
-				} else if useOpaqueJPEG {
+				} else if useOpaqueJPEG || (isBanner && (fmtLower == "jpg" || fmtLower == "jpeg")) {
 					saveErr = imageio.SaveOpaqueJPEG(sliceImg, destFile, opts.SaveQuality)
 				} else {
 					saveErr = imageio.SaveImage(sliceImg, destFile, opts.SaveFormat, opts.SaveQuality)
@@ -318,20 +361,32 @@ func Slicer(img image.Image, opts SlicerOptions) (result string, err error) {
 
 				done := atomic.AddInt64(&completedCount, 1)
 				if opts.ProgressCallback != nil {
-					pct := (float64(done) / float64(numSlices)) * 100.0
+					pct := (float64(done) / float64(totalOutputs)) * 100.0
 					progressMu.Lock()
-					opts.ProgressCallback(pct, int(done), numSlices, filename)
+					opts.ProgressCallback(pct, int(done), totalOutputs, filename)
 					progressMu.Unlock()
 				}
 			}
 		}()
 	}
 
+	if hasIntro {
+		taskChan <- sliceTask{
+			outputIndex: 0,
+			bannerPath:  introBanner,
+		}
+	}
 	for i := 1; i < len(cutPoints); i++ {
 		taskChan <- sliceTask{
-			index: i,
-			start: cutPoints[i-1],
-			end:   cutPoints[i],
+			outputIndex: sliceOffset + i - 1,
+			start:       cutPoints[i-1],
+			end:         cutPoints[i],
+		}
+	}
+	if hasOutro {
+		taskChan <- sliceTask{
+			outputIndex: sliceOffset + numSlices,
+			bannerPath:  outroBanner,
 		}
 	}
 	close(taskChan)

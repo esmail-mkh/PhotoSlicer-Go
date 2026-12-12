@@ -52,6 +52,8 @@ export function RetryQueueJob(arg1:string):Promise<void>;
 
 export function SaveSettings(arg1:Record<string, any>):Promise<void>;
 
+export function SelectBannerFile():Promise<string>;
+
 export function SelectFolder():Promise<string>;
 
 export function SelectInputFile():Promise<string>;

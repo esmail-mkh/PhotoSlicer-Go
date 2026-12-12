@@ -467,3 +467,180 @@ func TestProcessBatchNoStitchStartNumber(t *testing.T) {
 		}
 	}
 }
+
+func createSolidJpeg(t *testing.T, path string, w, h int, c color.RGBA) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create %s: %v", path, err)
+	}
+	defer f.Close()
+	if err := jpeg.Encode(f, img, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatalf("encode %s: %v", path, err)
+	}
+}
+
+func jpegDimensions(t *testing.T, path string) (int, int) {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("open %s: %v", path, err)
+	}
+	defer f.Close()
+	cfg, err := jpeg.DecodeConfig(f)
+	if err != nil {
+		t.Fatalf("decode config %s: %v", path, err)
+	}
+	return cfg.Width, cfg.Height
+}
+
+func TestPipelineBannersSeparateMode(t *testing.T) {
+	tempSrc := t.TempDir()
+	tempBanners := t.TempDir()
+	tempOut := t.TempDir()
+
+	// 2 chapter pages: 200x300 each -> 600px tall, heightLimit 1000 -> 1 chapter slice.
+	_ = createTestImages(t, tempSrc, 2, 200, 300)
+	// Intro 400x200 (2:1 -> resized to 200x100), Outro 100x150 (2:3 -> resized to 200x300).
+	introPath := filepath.Join(tempBanners, "intro.jpg")
+	outroPath := filepath.Join(tempBanners, "outro.jpg")
+	createSolidJpeg(t, introPath, 400, 200, color.RGBA{R: 220, G: 30, B: 30, A: 255})
+	createSolidJpeg(t, outroPath, 100, 150, color.RGBA{R: 30, G: 30, B: 220, A: 255})
+
+	opts := PipelineOptions{
+		Mode:                "single",
+		NewWidth:            200,
+		IsCustomWidth:       true,
+		SaveFormat:          "JPG",
+		SaveQuality:         95,
+		HeightLimit:         1000,
+		OutputBase:          tempOut,
+		MaxWorkers:          2,
+		FilenamePattern:     "[number]_of_[total]",
+		FilenameDigits:      3,
+		FilenameStartNumber: 1,
+		BannerEnabled:       true,
+		IntroBannerPath:     introPath,
+		OutroBannerPath:     outroPath,
+		BannerMode:          "separate",
+	}
+
+	resPath, err := MergerImages(tempSrc, opts)
+	if err != nil {
+		t.Fatalf("MergerImages with separate banners failed: %v", err)
+	}
+
+	entries, err := os.ReadDir(resPath)
+	if err != nil {
+		t.Fatalf("read output dir: %v", err)
+	}
+	wantNames := []string{"001_of_3.jpg", "002_of_3.jpg", "003_of_3.jpg"}
+	if len(entries) != len(wantNames) {
+		t.Fatalf("expected %d files, got %d", len(wantNames), len(entries))
+	}
+	for i, want := range wantNames {
+		if entries[i].Name() != want {
+			t.Errorf("file %d = %q, want %q", i, entries[i].Name(), want)
+		}
+	}
+
+	// Verify banner aspect-preserving width matching to 200px.
+	if w, h := jpegDimensions(t, filepath.Join(resPath, wantNames[0])); w != 200 || h != 100 {
+		t.Errorf("intro dims = %dx%d, want 200x100", w, h)
+	}
+	if w, h := jpegDimensions(t, filepath.Join(resPath, wantNames[1])); w != 200 || h != 600 {
+		t.Errorf("chapter slice dims = %dx%d, want 200x600", w, h)
+	}
+	if w, h := jpegDimensions(t, filepath.Join(resPath, wantNames[2])); w != 200 || h != 300 {
+		t.Errorf("outro dims = %dx%d, want 200x300", w, h)
+	}
+}
+
+func TestPipelineBannersStitchMode(t *testing.T) {
+	tempSrc := t.TempDir()
+	tempBanners := t.TempDir()
+	tempOut := t.TempDir()
+
+	_ = createTestImages(t, tempSrc, 2, 200, 300) // 600px
+	introPath := filepath.Join(tempBanners, "intro.jpg")
+	outroPath := filepath.Join(tempBanners, "outro.jpg")
+	createSolidJpeg(t, introPath, 400, 200, color.RGBA{R: 220, G: 30, B: 30, A: 255}) // -> 200x100
+	createSolidJpeg(t, outroPath, 200, 150, color.RGBA{R: 30, G: 30, B: 220, A: 255}) // -> 200x150
+
+	opts := PipelineOptions{
+		Mode:                "single",
+		NewWidth:            200,
+		IsCustomWidth:       true,
+		SaveFormat:          "JPG",
+		SaveQuality:         95,
+		HeightLimit:         2000,
+		OutputBase:          tempOut,
+		MaxWorkers:          2,
+		FilenamePattern:     "[number]",
+		FilenameDigits:      3,
+		FilenameStartNumber: 1,
+		BannerEnabled:       true,
+		IntroBannerPath:     introPath,
+		OutroBannerPath:     outroPath,
+		BannerMode:          "stitch",
+	}
+
+	resPath, err := MergerImages(tempSrc, opts)
+	if err != nil {
+		t.Fatalf("MergerImages with stitched banners failed: %v", err)
+	}
+	entries, err := os.ReadDir(resPath)
+	if err != nil {
+		t.Fatalf("read output dir: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 stitched output, got %d", len(entries))
+	}
+	if w, h := jpegDimensions(t, filepath.Join(resPath, entries[0].Name())); w != 200 || h != 850 {
+		t.Errorf("stitched dims = %dx%d, want 200x850 (100+600+150)", w, h)
+	}
+}
+
+func TestPipelineBannersNoStitchAndOutroOnly(t *testing.T) {
+	tempSrc := t.TempDir()
+	tempBanners := t.TempDir()
+	tempOut := t.TempDir()
+
+	_ = createTestImages(t, tempSrc, 2, 200, 300)
+	outroPath := filepath.Join(tempBanners, "outro.jpg")
+	createSolidJpeg(t, outroPath, 400, 200, color.RGBA{R: 30, G: 200, B: 80, A: 255}) // -> 200x100
+
+	opts := PipelineOptions{
+		Mode:                "single",
+		IsNoStitch:          true,
+		SaveFormat:          "JPG",
+		SaveQuality:         95,
+		OutputBase:          tempOut,
+		MaxWorkers:          2,
+		FilenamePattern:     "[number]",
+		FilenameDigits:      3,
+		FilenameStartNumber: 1,
+		BannerEnabled:       true,
+		OutroBannerPath:     outroPath,
+		BannerMode:          "separate",
+	}
+
+	resPath, err := MergerImages(tempSrc, opts)
+	if err != nil {
+		t.Fatalf("MergerImages no-stitch with outro banner failed: %v", err)
+	}
+	entries, err := os.ReadDir(resPath)
+	if err != nil {
+		t.Fatalf("read output dir: %v", err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("expected 3 files (2 pages + 1 outro), got %d", len(entries))
+	}
+	// Outro banner should be matched to chapter's natural width (200px).
+	if w, h := jpegDimensions(t, filepath.Join(resPath, entries[2].Name())); w != 200 || h != 100 {
+		t.Errorf("outro dims = %dx%d, want 200x100", w, h)
+	}
+}
+

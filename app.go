@@ -57,6 +57,8 @@ var translations = map[string]map[string]string{
 		"webp_nostitch_fallback": "An image is larger than WebP's limit — stitching normally instead.",
 		"error_invalid_input":    "Please enter valid numbers for width, height, and quality.",
 		"error_watermark_path":   "Please select a valid PNG watermark image.",
+		"error_banner_empty":     "Please select at least an intro or outro banner image.",
+		"error_banner_path":      "Selected banner image file was not found.",
 		"error_unexpected":       "An unexpected error occurred: %s",
 		"status_enhancing":       "AI Enhancing...",
 		"status_denoising":       "Denoising...",
@@ -96,6 +98,8 @@ var translations = map[string]map[string]string{
 		"webp_nostitch_fallback": "یک تصویر بزرگ‌تر از حد مجاز WebP است؛ به‌جای حالت بدون چسباندن، به‌صورت عادی چسبانده می‌شود.",
 		"error_invalid_input":    "لطفاً برای عرض، ارتفاع و کیفیت عددهای معتبر وارد کنید.",
 		"error_watermark_path":   "لطفاً یک تصویر واترمارک PNG معتبر انتخاب کنید.",
+		"error_banner_empty":     "لطفاً حداقل یک تصویر بنر ابتدا یا انتها انتخاب کنید.",
+		"error_banner_path":      "فایل تصویر بنر انتخاب‌شده پیدا نشد.",
 		"error_unexpected":       "خطای غیرمنتظره‌ای رخ داد: %s",
 		"status_enhancing":       "افزایش کیفیت...",
 		"status_denoising":       "نویزگیری...",
@@ -316,6 +320,10 @@ func (a *App) defaultSettings() map[string]interface{} {
 		"watermark_count":       1,
 		"watermark_edge":        "right",
 		"watermark_margin":      0,
+		"banner_enabled":        false,
+		"intro_banner_path":     "",
+		"outro_banner_path":     "",
+		"banner_mode":           "separate",
 		"presets":               []interface{}{},
 		"default_preset":        nil,
 	}
@@ -692,6 +700,10 @@ func (a *App) applySettingsToDOM(settings map[string]interface{}) {
 			setVal('watermark-count', s.watermark_count || 1);
 			setVal('watermark-edge', s.watermark_edge || 'right');
 			setVal('watermark-margin', s.watermark_margin || 0);
+			setChecked('banner-enabled', s.banner_enabled);
+			setVal('intro-banner-path', s.intro_banner_path || '');
+			setVal('outro-banner-path', s.outro_banner_path || '');
+			setVal('banner-mode', s.banner_mode || 'separate');
 			setVal('enhance-engine-select', s.enhance_engine || 'fast');
 
 			if (typeof setTheme === 'function') setTheme(s.theme || 'blue');
@@ -701,10 +713,12 @@ func (a *App) applySettingsToDOM(settings map[string]interface{}) {
 			// Re-affirm select values after setLanguage to prevent any browser option translation reset
 			setVal('enhance-engine-select', s.enhance_engine || 'fast');
 			setVal('watermark-edge', s.watermark_edge || 'right');
+			setVal('banner-mode', s.banner_mode || 'separate');
 			if (typeof updateEngineIcon === 'function') updateEngineIcon();
 
 			if (typeof refreshSaveLocationState === 'function') refreshSaveLocationState();
 			if (typeof toggleWatermarkOptions === 'function') toggleWatermarkOptions();
+			if (typeof toggleBannerOptions === 'function') toggleBannerOptions();
 			if (typeof refreshFilenamePreview === 'function') refreshFilenamePreview();
 
 			if (typeof showTab === 'function') showTab(s.selected_tab || 'process');
@@ -762,6 +776,20 @@ func (a *App) SelectWatermarkFile() string {
 		Title: "Select Watermark PNG",
 		Filters: []wailsRuntime.FileFilter{
 			{DisplayName: "PNG Image (*.png)", Pattern: "*.png"},
+			{DisplayName: "All Files (*.*)", Pattern: "*.*"},
+		},
+	})
+	if err != nil {
+		return ""
+	}
+	return res
+}
+
+func (a *App) SelectBannerFile() string {
+	res, err := wailsRuntime.OpenFileDialog(a.ctx, wailsRuntime.OpenDialogOptions{
+		Title: "Select Banner Image",
+		Filters: []wailsRuntime.FileFilter{
+			{DisplayName: "Images (*.png;*.jpg;*.jpeg;*.webp;*.avif;*.psd)", Pattern: "*.png;*.jpg;*.jpeg;*.jfif;*.webp;*.avif;*.psd"},
 			{DisplayName: "All Files (*.*)", Pattern: "*.*"},
 		},
 	})
@@ -1267,6 +1295,36 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 		}
 	}
 
+	// Intro / Outro banner check
+	bannerEnabled, _ := params["banner_enabled"].(bool)
+	introBannerPath, _ := params["intro_banner_path"].(string)
+	outroBannerPath, _ := params["outro_banner_path"].(string)
+	introBannerPath = strings.TrimSpace(introBannerPath)
+	outroBannerPath = strings.TrimSpace(outroBannerPath)
+	bannerMode, _ := params["banner_mode"].(string)
+	if strings.ToLower(strings.TrimSpace(bannerMode)) == "stitch" {
+		bannerMode = "stitch"
+	} else {
+		bannerMode = "separate"
+	}
+	if bannerEnabled {
+		if introBannerPath == "" && outroBannerPath == "" {
+			a.showError(getMsg("error_banner_empty", lang), true)
+			a.changeStatusText(getMsg("error_valid_dir", lang))
+			return failed(getMsg("error_banner_empty", lang))
+		}
+		for _, bp := range []string{introBannerPath, outroBannerPath} {
+			if bp == "" {
+				continue
+			}
+			if _, err := os.Stat(bp); err != nil {
+				a.showError(getMsg("error_banner_path", lang), true)
+				a.changeStatusText(getMsg("error_valid_dir", lang))
+				return failed(getMsg("error_banner_path", lang))
+			}
+		}
+	}
+
 	// Update UI watermark step visibility
 	a.execJS(fmt.Sprintf("if (typeof setWatermarkStepVisible === 'function') setWatermarkStepVisible(%t);", wmEnabled))
 
@@ -1468,6 +1526,10 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 			WatermarkEdge:         wmEdge,
 			WatermarkWidthPercent: 0,
 			WatermarkMargin:       wmMargin,
+			BannerEnabled:         bannerEnabled,
+			IntroBannerPath:       introBannerPath,
+			OutroBannerPath:       outroBannerPath,
+			BannerMode:            bannerMode,
 			Controller:            a.getController(),
 			ProgressCallback: func(pct float64, curr, total int, item string) {
 				a.changeProgress(pct)
@@ -1661,6 +1723,10 @@ func (a *App) runJob(params map[string]interface{}, inQueue bool) queue.Result {
 				WatermarkEdge:         wmEdge,
 				WatermarkWidthPercent: 0,
 				WatermarkMargin:       wmMargin,
+				BannerEnabled:         bannerEnabled,
+				IntroBannerPath:       introBannerPath,
+				OutroBannerPath:       outroBannerPath,
+				BannerMode:            bannerMode,
 				Controller:            a.getController(),
 				ProgressCallback: func(pct float64, curr, total int, item string) {
 					overallPct := (float64(idx)/float64(totalFolders))*100.0 + (pct / float64(totalFolders))
