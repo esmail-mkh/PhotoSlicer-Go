@@ -224,7 +224,7 @@ jobs:
 
   screenshots:
     name: Update README Screenshots
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Runs next to the builds and must never hold up a release.
     continue-on-error: true
     steps:
