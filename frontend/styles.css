@@ -1,15 +1,15 @@
 /* ============================================
    FONTS
    ============================================ */
-@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Regular.ttf'); font-weight: 400; }
-@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Medium.ttf'); font-weight: 500; }
-@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-SemiBold.ttf'); font-weight: 600; }
-@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Regular.ttf'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Medium.ttf'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-SemiBold.ttf'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('fonts/Poppins-SemiBold.ttf'); font-weight: 700; font-display: swap; }
 
 /* Persian Fonts */
-@font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Regular.ttf'); font-weight: 400; }
-@font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Medium.ttf'); font-weight: 500; }
-@font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Regular.ttf'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Medium.ttf'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Bold.ttf'); font-weight: 700; font-display: swap; }
 
 /* ============================================
    CSS CUSTOM PROPERTIES / THEME SYSTEM

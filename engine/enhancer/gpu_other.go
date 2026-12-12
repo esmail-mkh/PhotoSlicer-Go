@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// DetectPrimaryGPU scans display adapters on macOS and Linux.
-func DetectPrimaryGPU() GPUInfo {
+// detectPrimaryGPU scans display adapters on macOS and Linux.
+func detectPrimaryGPU() GPUInfo {
 	switch runtime.GOOS {
 	case "darwin":
 		return detectDarwinGPU()

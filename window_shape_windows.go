@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -20,12 +21,19 @@ import (
 const (
 	wailsWindowClass      = "wailsWindow" // Wails' default window class
 	windows11FirstBuild   = 22000
+	dwmwaCloak            = 13 // DWMWA_CLOAK
 	dwmwaWindowCornerPref = 33 // DWMWA_WINDOW_CORNER_PREFERENCE
 	dwmwcpRound           = 2  // DWMWCP_ROUND
 	defaultDPI            = 96
 
-	swMaximize = 3 // SW_MAXIMIZE
-	swRestore  = 9 // SW_RESTORE
+	gwlExStyle          = ^uintptr(19) // GWL_EXSTYLE (-20)
+	wsExAppWindow       = 0x00040000
+	wsExToolWindow      = 0x00000080
+	swHide              = 0 // SW_HIDE
+	swMaximize          = 3 // SW_MAXIMIZE
+	swShowNoActivate    = 4 // SW_SHOWNOACTIVATE
+	swRestore           = 9 // SW_RESTORE
+	pwRenderFullContent = 2 // PW_RENDERFULLCONTENT
 )
 
 var (
@@ -40,10 +48,22 @@ var (
 	procIsWindow                 = user32.NewProc("IsWindow")
 	procIsZoomed                 = user32.NewProc("IsZoomed")
 	procShowWindow               = user32.NewProc("ShowWindow")
+	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procGetWindowLongPtrW        = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtrW        = user32.NewProc("SetWindowLongPtrW")
 	procGetWindowRect            = user32.NewProc("GetWindowRect")
 	procSetWindowRgn             = user32.NewProc("SetWindowRgn")
 	procGetDpiForWindow          = user32.NewProc("GetDpiForWindow")
+	procGetDC                    = user32.NewProc("GetDC")
+	procReleaseDC                = user32.NewProc("ReleaseDC")
+	procPrintWindow              = user32.NewProc("PrintWindow")
 	procCreateRoundRectRgn       = gdi32.NewProc("CreateRoundRectRgn")
+	procCreateCompatibleDC       = gdi32.NewProc("CreateCompatibleDC")
+	procDeleteDC                 = gdi32.NewProc("DeleteDC")
+	procCreateCompatibleBitmap   = gdi32.NewProc("CreateCompatibleBitmap")
+	procSelectObject             = gdi32.NewProc("SelectObject")
+	procDeleteObject             = gdi32.NewProc("DeleteObject")
+	procGetPixel                 = gdi32.NewProc("GetPixel")
 	procRtlGetVersion            = ntdll.NewProc("RtlGetVersion")
 	procDwmSetWindowAttribute    = dwmapi.NewProc("DwmSetWindowAttribute")
 )
@@ -172,4 +192,150 @@ func toggleMaximise() bool {
 	procSetWindowRgn.Call(hwnd, 0, 1)
 	procShowWindow.Call(hwnd, swMaximize)
 	return true
+}
+
+// cloakWindowForPreRender makes the window WS_VISIBLE while cloaked by DWM and
+// temporarily marked WS_EX_TOOLWINDOW so it neither flashes on screen nor
+// appears prematurely in the taskbar while WebView2 renders its initial frame.
+func cloakWindowForPreRender() bool {
+	shapeMu.Lock()
+	defer shapeMu.Unlock()
+
+	hwnd := findAppWindow()
+	if hwnd == 0 {
+		return false
+	}
+
+	cloak := uint32(1)
+	hr, _, _ := procDwmSetWindowAttribute.Call(hwnd, dwmwaCloak, uintptr(unsafe.Pointer(&cloak)), unsafe.Sizeof(cloak))
+	if hr != 0 {
+		return false
+	}
+	ex, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
+	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, (ex&^uintptr(wsExAppWindow))|wsExToolWindow)
+	procShowWindow.Call(hwnd, swShowNoActivate)
+	return true
+}
+
+// restoreTaskbarStyleWhileCloaked swaps the window back from WS_EX_TOOLWINDOW
+// to WS_EX_APPWINDOW while still cloaked. Windows requires a hidden->shown
+// transition to register the taskbar button cleanly, so we hide and swap styles
+// here; the caller then calls WindowShow, waits briefly for repaint, and uncloaks.
+func restoreTaskbarStyleWhileCloaked() {
+	shapeMu.Lock()
+	defer shapeMu.Unlock()
+
+	hwnd := findAppWindow()
+	if hwnd == 0 {
+		return
+	}
+	procShowWindow.Call(hwnd, swHide)
+	ex, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
+	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, (ex&^uintptr(wsExToolWindow))|wsExAppWindow)
+}
+
+// uncloakWindow clears DWMWA_CLOAK so the pre-rendered window appears on screen
+// and ensures it is brought to the foreground.
+func uncloakWindow() {
+	shapeMu.Lock()
+	defer shapeMu.Unlock()
+
+	hwnd := findAppWindow()
+	if hwnd == 0 {
+		return
+	}
+	cloak := uint32(0)
+	procDwmSetWindowAttribute.Call(hwnd, dwmwaCloak, uintptr(unsafe.Pointer(&cloak)), unsafe.Sizeof(cloak))
+	procSetForegroundWindow.Call(hwnd)
+}
+
+// isWindowPainted snapshots the window's DWM/DirectComposition surface via
+// PrintWindow(PW_RENDERFULLCONTENT) and reports whether WebView2 has presented
+// actual UI pixels rather than only a flat dark background.
+func isWindowPainted(hwnd uintptr) bool {
+	var r rect
+	if ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); ok == 0 {
+		return false
+	}
+	w, h := r.right-r.left, r.bottom-r.top
+	if w <= 0 || h <= 0 {
+		return false
+	}
+
+	screenDC, _, _ := procGetDC.Call(0)
+	if screenDC == 0 {
+		return false
+	}
+	defer procReleaseDC.Call(0, screenDC)
+
+	memDC, _, _ := procCreateCompatibleDC.Call(screenDC)
+	if memDC == 0 {
+		return false
+	}
+	defer procDeleteDC.Call(memDC)
+
+	bmp, _, _ := procCreateCompatibleBitmap.Call(screenDC, uintptr(w), uintptr(h))
+	if bmp == 0 {
+		return false
+	}
+	defer procDeleteObject.Call(bmp)
+
+	old, _, _ := procSelectObject.Call(memDC, bmp)
+	defer procSelectObject.Call(memDC, old)
+
+	if ok, _, _ := procPrintWindow.Call(hwnd, memDC, pwRenderFullContent); ok == 0 {
+		return false
+	}
+
+	distinct := make(map[uint32]struct{}, 16)
+	var minLuma, maxLuma uint32 = 255, 0
+	brightCount := 0
+	for _, fy := range []float64{0.03, 0.08, 0.16, 0.30, 0.50, 0.70, 0.85, 0.92} {
+		py := int32(float64(h) * fy)
+		for _, fx := range []float64{0.18, 0.35, 0.50, 0.65, 0.82} {
+			px := int32(float64(w) * fx)
+			c, _, _ := procGetPixel.Call(memDC, uintptr(px), uintptr(py))
+			cu := uint32(c)
+			distinct[cu] = struct{}{}
+			red := cu & 0xff
+			green := (cu >> 8) & 0xff
+			blue := (cu >> 16) & 0xff
+			luma := (red*299 + green*587 + blue*114) / 1000
+			if luma < minLuma {
+				minLuma = luma
+			}
+			if luma > maxLuma {
+				maxLuma = luma
+			}
+			if red > 32 || green > 32 || blue > 38 {
+				brightCount++
+			}
+		}
+	}
+
+	return len(distinct) >= 5 && brightCount >= 2 && (maxLuma-minLuma) >= 18
+}
+
+// waitForWindowPaint polls until WebView2's GPU compositor has committed a
+// painted frame to DWM, or until maxWait elapses. While polling, the window
+// stays cloaked so the user never sees a blank black frame during WebView2 GPU
+// cold-start.
+func waitForWindowPaint(maxWait time.Duration) {
+	shapeMu.Lock()
+	hwnd := findAppWindow()
+	shapeMu.Unlock()
+	if hwnd == 0 {
+		return
+	}
+
+	deadline := time.Now().Add(maxWait)
+	for {
+		if isWindowPainted(hwnd) {
+			return
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
 }

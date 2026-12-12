@@ -2,7 +2,21 @@ package enhancer
 
 import (
 	"strings"
+	"sync"
 )
+
+var (
+	primaryGPUOnce sync.Once
+	primaryGPUInfo GPUInfo
+)
+
+// DetectPrimaryGPU scans system display adapters once and caches the result.
+func DetectPrimaryGPU() GPUInfo {
+	primaryGPUOnce.Do(func() {
+		primaryGPUInfo = detectPrimaryGPU()
+	})
+	return primaryGPUInfo
+}
 
 // MinCapableVRAMMB is the minimum dedicated video memory (in MB) recommended for
 // running Real-ESRGAN AI upscaling smoothly without out-of-memory errors.

@@ -32,7 +32,7 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 15, G: 17, B: 23, A: 255},
+		BackgroundColour: &options.RGBA{R: 5, G: 7, B: 13, A: 255},
 		OnStartup:        app.startup,
 		DragAndDrop: &options.DragAndDrop{
 			EnableFileDrop: true,
@@ -40,6 +40,10 @@ func main() {
 		Windows: &windows.Options{
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
+			// Avoids WebView2's ~1.2s cold GPU-process D3D11/ANGLE startup on Windows
+			// so the small utility UI paints in ~0.5s with zero black-screen delay.
+			// Does not affect Real-ESRGAN, which runs its own Vulkan binary.
+			WebviewGpuIsDisabled: true,
 			BackdropType:         windows.Auto,
 		},
 		Bind: []interface{}{

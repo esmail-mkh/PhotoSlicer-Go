@@ -51,10 +51,10 @@ const (
 	dxgiAdapterFlagSoftware = 2 // DXGI_ADAPTER_FLAG_SOFTWARE
 )
 
-// DetectPrimaryGPU scans system display adapters using Windows DXGI.
+// detectPrimaryGPU scans system display adapters using Windows DXGI.
 // In systems with multiple GPUs (e.g. integrated + discrete), it selects
 // the adapter with the highest dedicated video memory.
-func DetectPrimaryGPU() GPUInfo {
+func detectPrimaryGPU() GPUInfo {
 	best, err := detectGPUViaDXGI()
 	if err == nil && best.Name != "" {
 		return best

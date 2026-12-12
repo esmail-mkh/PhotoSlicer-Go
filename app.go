@@ -158,6 +158,7 @@ type App struct {
 	lastOutput           string
 	jsSink               func(js string) // tests capture the scripts sent to the page here
 	windowShown          int32           // set once the window has been revealed
+	windowCloaked        int32           // set when DWM cloaking pre-renders the window off-screen
 	jobsMu               sync.Mutex
 	jobs                 *queue.Queue
 	queueActive          int32
@@ -238,9 +239,16 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.fitWindowToScreen(ctx)
-	// The window stays hidden until the frontend has applied the saved settings
-	// (see ShowWindow). Show it regardless if that never happens.
-	time.AfterFunc(startupShowDeadline, a.showWindowOnce)
+	a.UpdateWindowShape()
+	// On Windows, cloak the window via DWM and mark it WS_VISIBLE so WebView2
+	// composites the initial frame off-screen instead of flashing black on show.
+	if cloakWindowForPreRender() {
+		atomic.StoreInt32(&a.windowCloaked, 1)
+	}
+	// The window stays hidden/cloaked until the frontend has applied the saved
+	// settings and WebView2 has committed its first GPU frame (see ShowWindow).
+	// Reveal it regardless if that never happens.
+	time.AfterFunc(startupShowDeadline, func() { a.revealWindow(false) })
 	wailsRuntime.WindowExecJS(ctx, fmt.Sprintf("window.__APP_VERSION__ = '%s'; if (typeof applyAppVersion === 'function') applyAppVersion('%s');", constants.Version, constants.Version))
 	// File drops are registered by the frontend (setupDragAndDrop in script.js):
 	// Wails only resolves dropped file paths on Windows once the JS runtime's
@@ -587,16 +595,18 @@ func (a *App) AppReady() {
 	a.applySettingsToDOM(settings)
 	a.pushQueue()
 
-	// Inject detected GPU hardware info into DOM
-	gpu := enhancer.DetectPrimaryGPU()
-	gpuJSON, _ := json.Marshal(map[string]interface{}{
-		"name":              gpu.Name,
-		"vendor":            gpu.Vendor,
-		"dedicated_vram_mb": gpu.DedicatedVRAMMB,
-		"is_capable":        gpu.IsCapable,
-		"has_exe":           enhancer.FindRealEsrganExecutable("") != "",
-	})
-	a.execJS(fmt.Sprintf(`if (typeof renderGPUInfo === 'function') renderGPUInfo(%s);`, string(gpuJSON)))
+	// Inject detected GPU hardware info into DOM without blocking startup paint
+	go func() {
+		gpu := enhancer.DetectPrimaryGPU()
+		gpuJSON, _ := json.Marshal(map[string]interface{}{
+			"name":              gpu.Name,
+			"vendor":            gpu.Vendor,
+			"dedicated_vram_mb": gpu.DedicatedVRAMMB,
+			"is_capable":        gpu.IsCapable,
+			"has_exe":           enhancer.FindRealEsrganExecutable("") != "",
+		})
+		a.execJS(fmt.Sprintf(`if (typeof renderGPUInfo === 'function') renderGPUInfo(%s);`, string(gpuJSON)))
+	}()
 
 	// Silently check for updates in background (non-blocking, only if online)
 	go func() {
@@ -637,6 +647,11 @@ func (a *App) applySettingsToDOM(settings map[string]interface{}) {
 	sJSON := marshalJSONAscii(eff)
 	presetsJSON := marshalJSONAscii(settings["presets"])
 	defaultPresetJSON := marshalJSONAscii(settings["default_preset"])
+
+	revealFallbackMs := 120
+	if atomic.LoadInt32(&a.windowCloaked) == 1 {
+		revealFallbackMs = 300
+	}
 
 	js := fmt.Sprintf(`
 		(function() {
@@ -696,13 +711,38 @@ func (a *App) applySettingsToDOM(settings map[string]interface{}) {
 			if (typeof syncFormatDropdown === 'function') syncFormatDropdown();
 			if (typeof initPresets === 'function') initPresets(%s, %s);
 
-			// Everything is in place: only now let the window appear, so the theme,
-			// language and layout never visibly change under the user.
-			setTimeout(function() {
-				if (window.pywebview && window.pywebview.api && window.pywebview.api.show_window) window.pywebview.api.show_window();
-			}, 80);
+			// Everything is in place: wait for page load (after Wails's navigationCompleted
+			// show), local fonts, and two animation frames so WebView2 has committed a
+			// fully painted frame before we uncloak/reveal the window.
+			(function revealWhenPainted() {
+				var revealed = false;
+				function show() {
+					if (revealed) return;
+					revealed = true;
+					if (window.pywebview && window.pywebview.api && window.pywebview.api.show_window) {
+						window.pywebview.api.show_window();
+					}
+				}
+				function afterLoad() {
+					setTimeout(show, %d);
+					var fontsReady = (document.fonts && document.fonts.ready)
+						? Promise.race([document.fonts.ready, new Promise(function(resolve) { setTimeout(resolve, 300); })])
+						: Promise.resolve();
+					fontsReady.then(function() {
+						requestAnimationFrame(function() {
+							requestAnimationFrame(show);
+						});
+					});
+				}
+				if (document.readyState === 'complete') {
+					afterLoad();
+				} else {
+					window.addEventListener('load', afterLoad, { once: true });
+					setTimeout(afterLoad, 1000);
+				}
+			})();
 		})();
-	`, sJSON, presetsJSON, defaultPresetJSON)
+	`, sJSON, presetsJSON, defaultPresetJSON, revealFallbackMs)
 
 	a.execJS(js)
 }
@@ -928,7 +968,28 @@ func (a *App) ShowWindow() {
 // nothing, so the startup deadline cannot pull a window the user has already
 // minimised back onto the screen.
 func (a *App) showWindowOnce() {
+	a.revealWindow(true)
+}
+
+func (a *App) revealWindow(waitPaint bool) {
 	if a.ctx != nil && atomic.CompareAndSwapInt32(&a.windowShown, 0, 1) {
+		cloaked := atomic.LoadInt32(&a.windowCloaked) == 1
+		if cloaked {
+			if waitPaint {
+				waitForWindowPaint(2000 * time.Millisecond)
+			}
+			// Restore taskbar button style while still cloaked, show via Wails,
+			// wait for the warm surface to re-present (~30-60ms), then uncloak.
+			restoreTaskbarStyleWhileCloaked()
+			a.UpdateWindowShape()
+			wailsRuntime.WindowShow(a.ctx)
+			if waitPaint {
+				waitForWindowPaint(400 * time.Millisecond)
+			}
+			uncloakWindow()
+			return
+		}
+		a.UpdateWindowShape()
 		wailsRuntime.WindowShow(a.ctx)
 	}
 }
