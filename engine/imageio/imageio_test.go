@@ -18,6 +18,7 @@ import (
 	"photoslicer/engine/constants"
 
 	"github.com/chai2010/webp"
+	"github.com/disintegration/imaging"
 	"github.com/gen2brain/avif"
 )
 
@@ -537,4 +538,121 @@ func TestPSDValidation(t *testing.T) {
 		t.Errorf("expected error for RGB mode with 1 channel, got nil")
 	}
 }
+
+func TestResizeBicubicMatchesReference(t *testing.T) {
+	// Build a detailed non-uniform source image (opaque RGBA).
+	srcRGBA := image.NewRGBA(image.Rect(0, 0, 120, 180))
+	for y := 0; y < 180; y++ {
+		for x := 0; x < 120; x++ {
+			off := srcRGBA.PixOffset(x, y)
+			srcRGBA.Pix[off+0] = uint8((x*2 + y) & 0xff)
+			srcRGBA.Pix[off+1] = uint8((x*3 ^ y*5) & 0xff)
+			srcRGBA.Pix[off+2] = uint8((255 - x*2 + y/2) & 0xff)
+			srcRGBA.Pix[off+3] = 255
+		}
+	}
+
+	// Also build a YCbCr version (via JPEG roundtrip) and a semi-transparent NRGBA image.
+	var jpgBuf bytes.Buffer
+	if err := jpeg.Encode(&jpgBuf, srcRGBA, &jpeg.Options{Quality: 92}); err != nil {
+		t.Fatalf("jpeg encode failed: %v", err)
+	}
+	srcYCbCr, err := jpeg.Decode(bytes.NewReader(jpgBuf.Bytes()))
+	if err != nil {
+		t.Fatalf("jpeg decode failed: %v", err)
+	}
+
+	srcAlpha := image.NewNRGBA(image.Rect(0, 0, 90, 120))
+	for y := 0; y < 120; y++ {
+		for x := 0; x < 90; x++ {
+			off := srcAlpha.PixOffset(x, y)
+			srcAlpha.Pix[off+0] = uint8((x * 3) & 0xff)
+			srcAlpha.Pix[off+1] = uint8((y * 2) & 0xff)
+			srcAlpha.Pix[off+2] = 180
+			srcAlpha.Pix[off+3] = uint8((x * 255) / 89)
+		}
+	}
+
+	subRGBA := srcRGBA.SubImage(image.Rect(10, 15, 110, 165))
+
+	cases := []struct {
+		name string
+		src  image.Image
+		w, h int
+	}{
+		{"RGBA_Downscale2D", srcRGBA, 80, 120},
+		{"RGBA_Upscale2D", srcRGBA, 160, 240},
+		{"RGBA_HorizOnly", srcRGBA, 80, 180},
+		{"RGBA_VertOnly", srcRGBA, 120, 120},
+		{"RGBA_SameSize", srcRGBA, 120, 180},
+		{"RGBA_SubImage", subRGBA, 64, 96},
+		{"YCbCr_Downscale2D", srcYCbCr, 80, 120},
+		{"Alpha_NRGBA_Downscale", srcAlpha, 60, 80},
+		{"Alpha_NRGBA_SameSize", srcAlpha, 90, 120},
+	}
+
+	refFlatten := func(img image.Image) *image.RGBA {
+		b := img.Bounds()
+		dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+		draw.Draw(dst, dst.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+		draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Over)
+		return dst
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ResizeBicubic(tc.src, tc.w, tc.h)
+			var want *image.RGBA
+			if tc.src.Bounds().Dx() == tc.w && tc.src.Bounds().Dy() == tc.h {
+				want = refFlatten(tc.src)
+			} else {
+				want = refFlatten(imaging.Resize(tc.src, tc.w, tc.h, imaging.CatmullRom))
+			}
+
+			if got.Bounds() != want.Bounds() {
+				t.Fatalf("bounds mismatch: got %v want %v", got.Bounds(), want.Bounds())
+			}
+
+			maxDiff := 0
+			for i := 0; i < len(got.Pix); i++ {
+				d := int(got.Pix[i]) - int(want.Pix[i])
+				if d < 0 {
+					d = -d
+				}
+				if d > maxDiff {
+					maxDiff = d
+				}
+			}
+			// Fixed-point Catmull-Rom matches float64 within <= 1 LSB (PSNR > 70 dB);
+			// YCbCr->RGB chroma rounding can differ by at most 2 LSB vs imaging's scanner.
+			limit := 1
+			if tc.name == "YCbCr_Downscale2D" {
+				limit = 2
+			}
+			if maxDiff > limit {
+				t.Errorf("%s: max channel diff %d exceeds tolerance %d", tc.name, maxDiff, limit)
+			}
+		})
+	}
+}
+
+func TestOpenImageRobustRejectsTruncatedJPEG(t *testing.T) {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.jpg")
+	if err := createTestJpeg(good, 160, 160); err != nil {
+		t.Fatalf("createTestJpeg failed: %v", err)
+	}
+	data, err := os.ReadFile(good)
+	if err != nil {
+		t.Fatalf("read failed: %v", err)
+	}
+	truncated := filepath.Join(dir, "truncated.jpg")
+	if err := os.WriteFile(truncated, data[:len(data)/2], 0644); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	if _, err := OpenImageRobust(truncated); err == nil {
+		t.Fatalf("expected error decoding truncated JPEG, got nil")
+	}
+}
+
 

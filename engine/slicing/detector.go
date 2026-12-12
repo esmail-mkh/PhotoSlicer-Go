@@ -7,87 +7,107 @@ import (
 )
 
 type bandedRowAccessor struct {
-	img        image.Image
-	width      int
-	height     int
-	bandStart  int
-	bandEnd    int
-	bandGrays  [][]uint8
+	img    image.Image
+	rgba   *image.RGBA
+	minX   int
+	minY   int
+	width  int
+	height int
+	rowBuf []uint8
 }
 
 func newBandedRowAccessor(img image.Image) *bandedRowAccessor {
 	b := img.Bounds()
+	rgba, _ := img.(*image.RGBA)
 	return &bandedRowAccessor{
-		img:       img,
-		width:     b.Dx(),
-		height:    b.Dy(),
-		bandStart: -1,
-		bandEnd:   -1,
+		img:    img,
+		rgba:   rgba,
+		minX:   b.Min.X,
+		minY:   b.Min.Y,
+		width:  b.Dx(),
+		height: b.Dy(),
 	}
 }
 
-func (a *bandedRowAccessor) getRow(r int) []uint8 {
-	if r < 0 || r >= a.height {
-		return nil
+func absDiffU8(a, b uint8) int {
+	if a > b {
+		return int(a - b)
 	}
-	if !(a.bandStart <= r && r < a.bandEnd) {
-		bStart := r - 500
-		if bStart < 0 {
-			bStart = 0
-		}
-		bEnd := r + 2000
-		if bEnd > a.height {
-			bEnd = a.height
-		}
-
-		bandH := bEnd - bStart
-		band := make([][]uint8, bandH)
-		b := a.img.Bounds()
-		for y := 0; y < bandH; y++ {
-			row := make([]uint8, a.width)
-			actualY := bStart + y
-			for x := 0; x < a.width; x++ {
-				c := a.img.At(b.Min.X+x, b.Min.Y+actualY)
-				r32, g32, b32, _ := c.RGBA()
-				// Convert to 8-bit grayscale matching PIL's convert('L'): (r*299 + g*587 + b*114) / 1000
-				gray := (uint32(r32>>8)*299 + uint32(g32>>8)*587 + uint32(b32>>8)*114) / 1000
-				row[x] = uint8(gray)
-			}
-			band[y] = row
-		}
-
-		a.bandGrays = band
-		a.bandStart = bStart
-		a.bandEnd = bEnd
-	}
-
-	return a.bandGrays[r-a.bandStart]
+	return int(b - a)
 }
 
-func isRowUniform(accessor *bandedRowAccessor, row, width, ignorablePixels, threshold int) bool {
-	rowPixels := accessor.getRow(row)
-	if rowPixels == nil || len(rowPixels) <= ignorablePixels*2+1 {
+func rgbaGrayAt(pix []uint8, off int) uint8 {
+	// Convert to 8-bit grayscale matching PIL's convert('L'): (r*299 + g*587 + b*114) / 1000
+	return uint8((uint32(pix[off])*299 + uint32(pix[off+1])*587 + uint32(pix[off+2])*114) / 1000)
+}
+
+func (a *bandedRowAccessor) isRowUniform(row, ignorablePixels, threshold int) bool {
+	if row < 0 || row >= a.height || a.width <= ignorablePixels*2+1 {
 		return false
 	}
 
-	span := rowPixels[ignorablePixels : width-ignorablePixels]
-	n := len(span)
+	n := a.width - ignorablePixels*2
+	if a.rgba != nil {
+		off := a.rgba.PixOffset(a.minX+ignorablePixels, a.minY+row)
+		pix := a.rgba.Pix[off : off+n*4 : off+n*4]
+
+		g0 := rgbaGrayAt(pix, 0)
+		if n > 8 {
+			mid := n / 2
+			q1 := n / 4
+			q3 := 3 * n / 4
+			if absDiffU8(rgbaGrayAt(pix, 4), g0) > threshold ||
+				absDiffU8(rgbaGrayAt(pix, mid*4), rgbaGrayAt(pix, (mid-1)*4)) > threshold ||
+				absDiffU8(rgbaGrayAt(pix, q1*4), rgbaGrayAt(pix, (q1-1)*4)) > threshold ||
+				absDiffU8(rgbaGrayAt(pix, q3*4), rgbaGrayAt(pix, (q3-1)*4)) > threshold {
+				return false
+			}
+		}
+
+		minVal, maxVal := g0, g0
+		prev := g0
+		for i := 1; i < n; i++ {
+			v := rgbaGrayAt(pix, i*4)
+			if v < minVal {
+				minVal = v
+			}
+			if v > maxVal {
+				maxVal = v
+			}
+			if int(maxVal)-int(minVal) > threshold {
+				return false
+			}
+			if absDiffU8(v, prev) > threshold {
+				return false
+			}
+			prev = v
+		}
+		return true
+	}
+
+	// Fallback for non-RGBA image.Image implementations: convert only the
+	// inspected span of the requested row into a reused scratch buffer.
+	if cap(a.rowBuf) < n {
+		a.rowBuf = make([]uint8, n)
+	}
+	span := a.rowBuf[:n]
+	actualY := a.minY + row
+	startX := a.minX + ignorablePixels
+	for i := 0; i < n; i++ {
+		c := a.img.At(startX+i, actualY)
+		r32, g32, b32, _ := c.RGBA()
+		gray := (uint32(r32>>8)*299 + uint32(g32>>8)*587 + uint32(b32>>8)*114) / 1000
+		span[i] = uint8(gray)
+	}
+
 	if n > 8 {
 		mid := n / 2
 		q1 := n / 4
 		q3 := 3 * n / 4
-
-		absDiff := func(a, b uint8) int {
-			if a > b {
-				return int(a - b)
-			}
-			return int(b - a)
-		}
-
-		if absDiff(span[1], span[0]) > threshold ||
-			absDiff(span[mid], span[mid-1]) > threshold ||
-			absDiff(span[q1], span[q1-1]) > threshold ||
-			absDiff(span[q3], span[q3-1]) > threshold {
+		if absDiffU8(span[1], span[0]) > threshold ||
+			absDiffU8(span[mid], span[mid-1]) > threshold ||
+			absDiffU8(span[q1], span[q1-1]) > threshold ||
+			absDiffU8(span[q3], span[q3-1]) > threshold {
 			return false
 		}
 	}
@@ -104,16 +124,15 @@ func isRowUniform(accessor *bandedRowAccessor, row, width, ignorablePixels, thre
 		if int(maxVal)-int(minVal) > threshold {
 			return false
 		}
-
-		diff := int(span[i]) - int(span[i-1])
-		if diff < 0 {
-			diff = -diff
-		}
-		if diff > threshold {
+		if absDiffU8(v, span[i-1]) > threshold {
 			return false
 		}
 	}
 	return true
+}
+
+func isRowUniform(accessor *bandedRowAccessor, row, width, ignorablePixels, threshold int) bool {
+	return accessor.isRowUniform(row, ignorablePixels, threshold)
 }
 
 // FindSafeCutPoints locates safe horizontal cut lines (e.g. gutters between panels)

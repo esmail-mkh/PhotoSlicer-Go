@@ -147,8 +147,9 @@ func Slicer(img image.Image, opts SlicerOptions) (result string, err error) {
 	}
 
 	fmtLower := strings.ToLower(opts.SaveFormat)
-	useOpaqueJPEG := !opts.WatermarkEnabled &&
-		(fmtLower == "jpg" || fmtLower == "jpeg") &&
+	// Watermarking composites onto the opaque slice via draw.Over, so an opaque
+	// composite stays opaque even when watermarking is enabled.
+	useOpaqueJPEG := (fmtLower == "jpg" || fmtLower == "jpeg") &&
 		(opts.ImageKnownOpaque || imageio.IsOpaqueRGBA(img))
 	hardMax := constants.JpegMaxDimension
 	if fmtLower == "webp" {

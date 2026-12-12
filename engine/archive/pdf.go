@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"image"
@@ -36,14 +37,15 @@ func CreatePdfFromImages(outputPath string, imagePaths []string) error {
 	}
 	defer outFile.Close()
 
+	buffered := bufio.NewWriterSize(outFile, 64*1024)
 	var currentOffset int64
 	writeStr := func(s string) error {
-		n, err := io.WriteString(outFile, s)
+		n, err := buffered.WriteString(s)
 		currentOffset += int64(n)
 		return err
 	}
 	writeBytes := func(b []byte) error {
-		n, err := outFile.Write(b)
+		n, err := buffered.Write(b)
 		currentOffset += int64(n)
 		return err
 	}
@@ -192,6 +194,9 @@ func CreatePdfFromImages(outputPath string, imagePaths []string) error {
 	trailer := fmt.Sprintf("trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n",
 		totalObjs+1, catalogID, xrefOffset)
 	if err := writeStr(trailer); err != nil {
+		return err
+	}
+	if err := buffered.Flush(); err != nil {
 		return err
 	}
 	if err := outFile.Sync(); err != nil {

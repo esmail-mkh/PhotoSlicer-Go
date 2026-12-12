@@ -300,3 +300,43 @@ func TestSlicerStartNumber(t *testing.T) {
 		}
 	}
 }
+
+// genericImageWrapper hides the concrete *image.RGBA type so FindSafeCutPoints
+// exercises its generic image.Image fallback path.
+type genericImageWrapper struct {
+	image.Image
+}
+
+func TestFindSafeCutPointsRGBAMatchesGenericPath(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 240, 2400))
+	for y := 0; y < 2400; y++ {
+		gutter := (y >= 760 && y <= 830) || (y >= 1560 && y <= 1640)
+		for x := 0; x < 240; x++ {
+			if gutter {
+				img.SetRGBA(x, y, color.RGBA{R: 250, G: 250, B: 250, A: 255})
+			} else {
+				img.SetRGBA(x, y, color.RGBA{
+					R: uint8((x*5 + y*3) & 0xff),
+					G: uint8((x*7 ^ y*2) & 0xff),
+					B: uint8((x + y*11) & 0xff),
+					A: 255,
+				})
+			}
+		}
+	}
+
+	gotRGBA := FindSafeCutPoints(img, 3)
+	gotGeneric := FindSafeCutPoints(genericImageWrapper{img}, 3)
+	if !reflect.DeepEqual(gotRGBA, gotGeneric) {
+		t.Fatalf("RGBA fast path mismatch: got %v, want %v", gotRGBA, gotGeneric)
+	}
+
+	// Also verify non-zero origin SubImage matches identically.
+	sub := img.SubImage(image.Rect(20, 100, 220, 2200))
+	gotSubRGBA := FindSafeCutPoints(sub, 3)
+	gotSubGeneric := FindSafeCutPoints(genericImageWrapper{sub}, 3)
+	if !reflect.DeepEqual(gotSubRGBA, gotSubGeneric) {
+		t.Fatalf("SubImage RGBA fast path mismatch: got %v, want %v", gotSubRGBA, gotSubGeneric)
+	}
+}
+

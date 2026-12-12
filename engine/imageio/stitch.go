@@ -119,6 +119,7 @@ func GetConcatVOptimized(imagePaths []string, newWidth int, isCustomWidth bool, 
 
 	// --- Pass 2: Concurrent Resize & Direct Memory-Optimized Blit ---
 	tasksChan := make(chan resizeTask, len(validIndices))
+	kernels := newKernelCache()
 	var workerWg sync.WaitGroup
 	var errOnce sync.Once
 	var firstErr error
@@ -127,6 +128,9 @@ func GetConcatVOptimized(imagePaths []string, newWidth int, isCustomWidth bool, 
 		workerWg.Add(1)
 		go func() {
 			defer workerWg.Done()
+			scratch := resizeScratchPool.Get().(*resizeScratch)
+			defer resizeScratchPool.Put(scratch)
+
 			for task := range tasksChan {
 				srcImg, err := OpenImageRobust(task.path)
 				if err != nil {
@@ -136,8 +140,7 @@ func GetConcatVOptimized(imagePaths []string, newWidth int, isCustomWidth bool, 
 					continue
 				}
 
-				resized := ResizeBicubic(srcImg, task.targetW, task.targetH)
-				copyRGBARegion(canvas, resized, task.yOffset)
+				resizeBicubicInto(canvas, task.yOffset, srcImg, task.targetW, task.targetH, scratch, kernels)
 			}
 		}()
 	}
@@ -158,18 +161,4 @@ func GetConcatVOptimized(imagePaths []string, newWidth int, isCustomWidth bool, 
 	}
 
 	return canvas, nil
-}
-
-// copyRGBARegion copies a resized image into its precomputed vertical slot.
-// Slots are contiguous and non-overlapping, so a row copy is sufficient and
-// avoids the generic draw path and lock overhead in the hot stitching loop.
-func copyRGBARegion(dst, src *image.RGBA, dstY int) {
-	srcBounds := src.Bounds()
-	width := srcBounds.Dx()
-	height := srcBounds.Dy()
-	for y := 0; y < height; y++ {
-		srcOffset := src.PixOffset(srcBounds.Min.X, srcBounds.Min.Y+y)
-		dstOffset := dst.PixOffset(0, dstY+y)
-		copy(dst.Pix[dstOffset:dstOffset+width*4], src.Pix[srcOffset:srcOffset+width*4])
-	}
 }

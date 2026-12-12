@@ -2,11 +2,10 @@ package imageio
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"image"
-	"image/color"
-	"image/draw"
 	stdjpeg "image/jpeg"
 	"image/png"
 	"io"
@@ -19,22 +18,57 @@ import (
 	"photoslicer/engine/constants"
 
 	"github.com/chai2010/webp"
-	"github.com/disintegration/imaging"
 	"github.com/gen2brain/avif"
 	jpegfast "github.com/gen2brain/jpeg"
 	"github.com/gen2brain/jpegn"
 	"golang.org/x/sys/cpu"
 )
 
+// hasTrailingJPEGEOI reports whether data starts with a JPEG SOI marker and
+// ends with an EOI marker (ignoring trailing NUL padding). jpegn intentionally
+// decodes truncated scans without returning an error, so we only take the
+// jpegn fast path when the file ends cleanly and fall back to strict decoders
+// otherwise.
+func hasTrailingJPEGEOI(data []byte) bool {
+	end := len(data)
+	for end > 0 && data[end-1] == 0 {
+		end--
+	}
+	return end >= 4 && data[0] == 0xff && data[1] == 0xd8 && data[end-2] == 0xff && data[end-1] == 0xd9
+}
+
 // OpenImageRobust robustly decodes an image from disk.
 func OpenImageRobust(path string) (image.Image, error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext == ".jpg" || ext == ".jpeg" || ext == ".jfif" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		if hasTrailingJPEGEOI(data) {
+			if img, err := jpegn.Decode(bytes.NewReader(data)); err == nil {
+				return img, nil
+			}
+		}
+		if img, err := decodeJPEG(bytes.NewReader(data)); err == nil {
+			return img, nil
+		}
+		if img, err := stdjpeg.Decode(bytes.NewReader(data)); err == nil {
+			return img, nil
+		}
+		img, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode image %s: %w", path, err)
+		}
+		return img, nil
+	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 
-	ext := strings.ToLower(filepath.Ext(path))
 	if ext == ".psd" {
 		img, err := DecodePSDComposite(f)
 		if err == nil {
@@ -56,19 +90,8 @@ func OpenImageRobust(path string) (image.Image, error) {
 		}
 		_, _ = f.Seek(0, 0)
 	}
-	if ext == ".jpg" || ext == ".jpeg" || ext == ".jfif" {
-		img, err := decodeJPEG(f)
-		if err == nil {
-			return img, nil
-		}
-		_, _ = f.Seek(0, 0)
-		if img, err := stdjpeg.Decode(f); err == nil {
-			return img, nil
-		}
-		_, _ = f.Seek(0, 0)
-	}
 
-	img, _, err := image.Decode(f)
+	img, _, err := image.Decode(bufio.NewReaderSize(f, 64*1024))
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode image %s: %w", path, err)
 	}
@@ -153,12 +176,7 @@ func FlattenToRGB(img image.Image) *image.RGBA {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-
-	// Fill white
-	white := image.NewUniform(color.White)
-	draw.Draw(dst, dst.Bounds(), white, image.Point{}, draw.Src)
-	// Overlay image over white
-	draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Over)
+	blitFlattenInto(dst, 0, img, w, h)
 	return dst
 }
 
@@ -467,7 +485,13 @@ func EncodeImage(w io.Writer, img image.Image, format string, quality int) error
 		if quality <= 0 {
 			quality = 95
 		}
-		// JPEG cannot store alpha; flatten onto white if not already opaque
+		// JPEG cannot store alpha; flatten onto white only if not already opaque.
+		if isKnownOpaqueImage(img) {
+			if nrgba, ok := img.(*image.NRGBA); ok {
+				return encodeOpaqueJPEG(w, opaqueNRGBAToRGBA(nrgba), quality)
+			}
+			return encodeOpaqueJPEG(w, img, quality)
+		}
 		rgb := FlattenToRGB(img)
 		return encodeOpaqueJPEG(w, rgb, quality)
 	}
@@ -478,15 +502,9 @@ func ResizeBicubic(img image.Image, targetWidth, targetHeight int) *image.RGBA {
 	if targetWidth <= 0 || targetHeight <= 0 {
 		return image.NewRGBA(image.Rect(0, 0, 1, 1))
 	}
-	b := img.Bounds()
-	if b.Dx() == targetWidth && b.Dy() == targetHeight {
-		return FlattenToRGB(img)
-	}
-	resized := imaging.Resize(img, targetWidth, targetHeight, imaging.CatmullRom)
-	if isKnownOpaqueImage(img) {
-		// imaging.Resize returns an opaque *image.NRGBA for opaque inputs. Reuse
-		// that buffer instead of allocating and compositing a second full image.
-		return opaqueNRGBAToRGBA(resized)
-	}
-	return FlattenToRGB(resized)
+	dst := image.NewRGBA(image.Rect(0, 0, targetWidth, targetHeight))
+	scratch := resizeScratchPool.Get().(*resizeScratch)
+	defer resizeScratchPool.Put(scratch)
+	resizeBicubicInto(dst, 0, img, targetWidth, targetHeight, scratch, nil)
+	return dst
 }
